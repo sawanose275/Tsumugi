@@ -14,6 +14,7 @@ A private, offline-first personal media library, reader, and player for movies, 
 </p>
 
 <p>
+  <a href="https://sawanose275.github.io/Tsumugi/">Live Web</a> ·
   <a href="#platforms">Platforms</a> ·
   <a href="#features">Features</a> ·
   <a href="#extensions">Extensions</a> ·
