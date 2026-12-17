@@ -1,5 +1,5 @@
 'use strict';
-// Browser-only adapters. Never send the server session key or the library to a catalog.
+// Browser-only adapters. Never send the library to a catalog.
 const providersKey=base+':manifests';
 let providers=[];
 try{providers=JSON.parse(localStorage.getItem(providersKey)||'[]').filter(p=>safeURL(p.root))}catch{}
@@ -155,4 +155,4 @@ function attachOnline(t){
  };
 }
 $('#sources').onclick=directSearch;
-query.addEventListener('keydown',e=>{if(e.key==='Enter'&&remoteItems===null)directSearch()});
+query.addEventListener('keydown',e=>{if(e.key==='Enter')directSearch()});

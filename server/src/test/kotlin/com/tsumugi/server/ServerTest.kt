@@ -76,7 +76,7 @@ class ServerTest {
                 return code
             }
             assertEquals(200,req("/",HttpMethod.GET))
-            assertEquals(200,req("/server.js",HttpMethod.GET))
+            assertEquals(200,req("/app.js",HttpMethod.GET))
             assertEquals(404,req("/../local.properties",HttpMethod.GET))
             assertEquals(401,req("/api/library",HttpMethod.POST,"wrong"))
             assertEquals(403,req("/api/library",HttpMethod.POST,config.token,"https://other.invalid"))

@@ -19,7 +19,7 @@ application {
 }
 tasks.processResources {
     from(rootProject.file("web")) {
-        include("index.html", "style.css", "app.js", "server.js", "sources.js", "converter.js", "extensions.js", "repositories.js", "native-sources.js", "native-ui.js", "icon.svg", "sw.js", "LICENSE.txt")
+        include("index.html", "style.css", "app.js", "sources.js", "converter.js", "extensions.js", "repositories.js", "native-sources.js", "native-ui.js", "icon.svg", "sw.js", "LICENSE.txt")
         into("web")
     }
 }

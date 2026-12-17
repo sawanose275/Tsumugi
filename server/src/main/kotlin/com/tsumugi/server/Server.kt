@@ -59,7 +59,7 @@ class TsumugiServer(container: TsumugiContainer, val config: ServerConfig) : Aut
     private val slots = Semaphore(12)
     private val api = ServerApi(container, config)
     private val database = container.database
-    private val assets = listOf("index.html","app.js","style.css","icon.svg","sw.js","server.js","sources.js","converter.js","extensions.js","repositories.js","native-sources.js","native-ui.js","LICENSE.txt")
+    private val assets = listOf("index.html","app.js","style.css","icon.svg","sw.js","sources.js","converter.js","extensions.js","repositories.js","native-sources.js","native-ui.js","LICENSE.txt")
         .associate { name -> "/$name" to checkNotNull(javaClass.getResourceAsStream("/web/$name")).use { it.readBytes() } }
 
     fun start(): Int {

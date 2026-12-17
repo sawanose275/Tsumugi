@@ -32,14 +32,10 @@ dialog.viewer{width:min(98%,1050px);background:#0e1210;text-align:center;padding
 .coverTitle{padding:14%;font:600 20px/1.2 Georgia,serif;text-align:center;color:#fcf6df;overflow-wrap:anywhere;max-height:80%;overflow:hidden}
 .placeholder img{position:absolute;inset:0}
 @media(max-width:460px){.filters{gap:4px}.filters button{font-size:12px;padding:6px 9px}}
-#online{margin-top:20px;background:var(--panel);border:1px solid var(--line);padding:16px 20px;border-radius:18px}
-#online .row{flex-wrap:wrap}#online strong{color:var(--mint);margin-right:auto}#online button{font-size:13px;height:34px}#options{padding:0 8px}
-#netState,#feedback{color:var(--sub);font-size:14px;overflow-wrap:anywhere;margin-top:9px}
-#choices select{max-width:100%}#choices .secondary{height:auto;padding:12px;overflow-wrap:anywhere}
-#serverSettings{margin-bottom:12px}
-@media(max-width:600px){#online{padding:12px}#online strong{width:100%}#online .row{gap:5px}#online button{padding:0 7px;font-size:12px}}
+.metaLine a{display:inline;color:var(--mint)}
+
 #sources{margin-left:auto;height:36px;font-size:13px;color:var(--mint);padding:0 13px}
-#sources:not([hidden])+.sort{margin-left:0}
+#sources+.sort{margin-left:0}
 .result{width:100%;padding:10px 0;justify-content:flex-start;text-align:left;border-bottom:1px solid var(--line)}
 .result .poster{width:49px;flex:none;border-radius:6px}.result .poster small,.result .coverTitle{display:none}
 .result>span:nth-child(2){flex:1;overflow-wrap:anywhere}.result>span>small{display:block;color:var(--sub)}

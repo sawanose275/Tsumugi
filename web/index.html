@@ -5,12 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101312">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; img-src 'self' blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Tsumugi • Biblioteca pessoal</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
-<script defer src="server.js"></script>
 <script defer src="sources.js"></script>
 <script defer src="converter.js"></script>
 <script defer src="repositories.js"></script>
@@ -38,7 +37,7 @@
 <div class="row filters" id="filters"></div>
 <div id="cards"></div>
 </section>
-<footer><span id="note"></span><button id="connect">Tsumugi Server</button><button id="backup" data-icon="upload">Importar backup</button></footer>
+<footer><span id="note"></span><button id="backup" data-icon="upload">Importar backup</button></footer>
 </main>
 <dialog id="panel"></dialog>
 <input hidden id="json" type="file" accept="application/json,.json">

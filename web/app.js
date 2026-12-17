@@ -74,14 +74,13 @@ function poster(t){
  (t.percent?'<span class="track"><b style="width:'+t.percent+'%"></b></span>':'')+'</span>';
 }
 document.addEventListener('error',e=>{if(e.target.matches?.('.poster img'))e.target.remove()},true);
-let remoteItems=null;
-const data=()=>remoteItems??items;
+const data=()=>items;
 function hero(){
  const el=$('#hero');el.replaceChildren();
- if(page!=='inicio'||query.value||!data().length)return;
- const list=data().slice().sort((a,b)=>b.updated-a.updated).slice(0,5);
+ if(page!=='inicio'||query.value||!items.length)return;
+ const list=items.slice().sort((a,b)=>b.updated-a.updated).slice(0,5);
  slide=(slide+list.length)%list.length;
- const t=list[slide], readable=!t.ticket&&!!t.fileCount;
+ const t=list[slide], readable=!!t.fileCount;
  el.innerHTML='<div class="scene"></div><div><div class="eyebrow">Na sua biblioteca</div><h1>'+esc(t.title)+'</h1>'+
  '<div class="row meta">'+[types[t.kind],t.year,states[t.status],t.percent?t.percent+'%':''].filter(Boolean).map(esc).join('<i></i>')+'</div>'+
  '<p class="blurb">'+esc(t.description)+'</p><div class="row"><button class="primary" id="go">'+
@@ -97,21 +96,19 @@ function hero(){
  el.querySelectorAll('[data-slide]').forEach(b=>b.onclick=()=>{slide=+b.dataset.slide;hero()});
 }
 function render(){
- $('#sources').hidden=remoteItems!==null;
  hero();
  const q=query.value.trim().toLocaleLowerCase();
- shown=data().filter(t=>(page!=='historico'||t.updated)&&(filter==='ALL'||t.kind===filter)&&t.title.toLocaleLowerCase().includes(q));
+ shown=items.filter(t=>(page!=='historico'||t.updated)&&(filter==='ALL'||t.kind===filter)&&t.title.toLocaleLowerCase().includes(q));
  const key=$('#order').value;
  shown.sort((a,b)=>key==='title'?a.title.localeCompare(b.title,'pt-BR'):key==='recent'?(b.updated||b.added||0)-(a.updated||a.added||0):Number(b[key]||0)-Number(a[key]||0));
  $('#title').textContent=q?'Resultados':page==='historico'?'Histórico':'Minha biblioteca';
  $('#count').textContent=shown.length;
  $('#filters').innerHTML=['ALL',...Object.keys(types)].map((key,i)=>'<button data-key="'+key+'" aria-pressed="'+(key===filter)+'" class="'+(key===filter?'on':'')+'">'+names[i]+'</button>').join('');
- const empty=!data().length&&!q&&filter==='ALL'&&page!=='historico'
-  ?(remoteItems?'<div class="empty">A biblioteca do servidor está vazia. Use <strong>Buscar nas fontes</strong> para adicionar títulos.</div>'
-   :'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Fontes</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>')
+ const empty=!items.length&&!q&&filter==='ALL'&&page!=='historico'
+  ?'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Fontes</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>'
   :'<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>';
  $('#cards').innerHTML=shown.map((t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(t.updated).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.unit||states[t.status])+'</em></button>').join('')||empty;
- $('#note').textContent=remoteItems?'Biblioteca do servidor':'Acervo salvo neste navegador';
+ $('#note').textContent='Acervo salvo neste navegador';
 }
 function navigate(){
  page=location.hash.slice(1)||'inicio';filter='ALL';query.value='';slide=0;
@@ -130,7 +127,6 @@ $('#cards').onclick=e=>{
 query.oninput=render;$('#order').onchange=render;
 window.onkeydown=e=>{if(!panel.open&&e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus()}};
 function details(t){
- if(t.ticket)return serverDetails(t);
  openDialog(head('Detalhes')+'<div class="row detail">'+poster(t)+'<div><h2>'+esc(t.title)+'</h2><span class="muted">'+[types[t.kind],t.year,states[t.status],t.percent+'%'].filter(Boolean).map(esc).join(' · ')+'</span></div></div><p>'+esc(t.description)+'</p>'+
  (t.fileCount?'<button class="primary" id="view">'+(t.kind==='MANGA'?'Ler':'Assistir')+'</button>':'')+
  '<button class="secondary" id="edit">Editar título e progresso</button><button class="danger" id="remove">Remover da biblioteca</button>');
@@ -240,10 +236,39 @@ async function view(t){
   panel.addEventListener('close',()=>{storeTime();video.pause();video.removeAttribute('src');video.load()},{once:true});
  }
 }
+function readPages(t,unit,pages,reportProgress=()=>{}){
+ let index=t.progress?.unitId===unit.id?Math.max(0,Math.min(pages.length-1,Number(t.progress.position)||0)):0;
+ openDialog(head(unit.name)+'<div id="sheet"></div><div class="row"><button class="secondary" id="backPage">Anterior</button><span id="counter"></span><button class="secondary" id="forward">Próxima</button></div>','viewer');
+ function turn(delta){
+  index=Math.max(0,Math.min(pages.length-1,index+delta));const n=index;
+  const img=new Image();img.alt='Página '+(n+1);
+  img.onload=()=>{if(img.isConnected&&panel.open)reportProgress(unit,n,pages.length)};
+  img.onerror=()=>{img.alt='A fonte recusou a imagem ou ela está indisponível.'};
+  $('#sheet').replaceChildren(img);img.src=pages[n];$('#counter').textContent=(n+1)+' / '+pages.length;
+  $('#backPage').disabled=!n;$('#forward').disabled=n===pages.length-1;
+ }
+ $('#backPage').onclick=()=>turn(-1);$('#forward').onclick=()=>turn(1);
+ panel.onkeydown=e=>{if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)};
+ panel.addEventListener('close',()=>panel.onkeydown=null,{once:true});turn(0);
+}
+function playVideo(t,unit,url,reportProgress=()=>{}){
+ openDialog(head(unit.name)+'<video controls playsinline></video><p class="muted"></p>','viewer');
+ const video=panel.querySelector('video'),error=panel.querySelector('p');
+ video.onloadedmetadata=()=>{if(t.progress?.unitId===unit.id&&t.progress.percent<100)video.currentTime=t.progress.position};
+ let last=0;
+ function report(){
+  if(Number.isFinite(video.duration)&&video.duration>0){
+   last=Date.now();reportProgress(unit,video.ended?Math.ceil(video.duration):Math.floor(video.currentTime),Math.ceil(video.duration));
+  }
+ }
+ video.onerror=()=>error.textContent='A fonte recusou o vídeo ou o formato não é compatível com o navegador.';
+ video.ontimeupdate=()=>{if(Date.now()-last>10000)report()};video.onpause=video.onended=report;
+ panel.addEventListener('close',()=>{report();video.onpause=null;video.pause();video.removeAttribute('src');video.load()},{once:true});
+ video.src=url;
+}
 function settings(){
- openDialog(head('Configurações')+'<p>Biblioteca local · '+items.length+' títulos</p><p class="muted">Os dados ficam neste navegador. Limpar os dados do site remove a biblioteca e os arquivos salvos.</p><button class="secondary" id="restore">Importar backup JSON</button><button class="secondary" id="export">Exportar backup web</button><p class="muted">A importação aceita biblioteca e progresso do Tsumugi para Android, PC ou Web. A exportação web não inclui arquivos, extensões, preferências ou histórico detalhado. Use-a apenas na versão web.</p><p class="muted">Tsumugi Web · <a href="LICENSE.txt" target="_blank" rel="noopener">GPL v3</a></p>');
- $('#restore').insertAdjacentHTML('beforebegin','<button class="primary" id="serverSettings">Tsumugi Server</button>');
- $('#serverSettings').onclick=serverSettings;
+ openDialog(head('Configurações')+'<p>'+items.length+' '+(items.length===1?'título':'títulos')+' neste navegador</p><button class="primary" id="manageSources">Fontes e extensões</button><button class="secondary" id="restore">Importar backup JSON</button><button class="secondary" id="export">Exportar backup</button><p class="muted">Aceita backups do Tsumugi (Android, PC ou Web). Os dados ficam salvos apenas neste navegador.</p><p class="muted metaLine">Tsumugi Web · <a href="LICENSE.txt" target="_blank" rel="noopener">GPL v3</a></p>');
+ $('#manageSources').onclick=directSearch;
  $('#restore').onclick=()=>$('#json').click();
  $('#export').disabled=!items.length;
  $('#export').onclick=()=>{

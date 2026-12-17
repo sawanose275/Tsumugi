@@ -73,12 +73,6 @@ O analisador procura arquivos `tsumugi.json` e `*.tsumugi.json`, constantes e m�
 
 Use apenas fontes confiáveis. A busca e os capítulos usam HTTPS na origem declarada, sem redirecionamentos. Capas e mídias podem vir de outros domínios. Em **Proxy opcional para CORS**, você pode configurar seu próprio Cloudflare Worker conforme o guia em `worker/README.md` no projeto completo. O proxy só atende às extensões web e recebe as URLs das consultas quando a conexão direta falha. Ele não retransmite o vídeo nem as imagens do leitor.
 
-## Conexão opcional com Tsumugi Server
-
-Em **Configurações → Tsumugi Server**, informe a origem do servidor e sua chave. Quando conectado, use **Buscar nas fontes** para consultar catálogos e adicionar títulos ao acervo do servidor. A biblioteca do navegador fica separada. Desconectar ou recarregar a página encerra a conexão. A chave não é salva no backup.
-
-Para GitHub Pages, configure a origem HTTPS do site em `TSUMUGI_ORIGINS` no servidor. O Pages hospeda somente a interface. Use um endpoint HTTPS próprio para acesso remoto. Consulte o guia do módulo `server` no projeto completo.
-
 ## Escopo do modo independente
 
 Esta versão não executa extensões Android, JAR ou scripts remotos. Não oferece leitura de CBZ, fila de downloads, sincronização ou reprodução de formatos sem suporte nativo no navegador.
