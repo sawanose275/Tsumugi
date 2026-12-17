@@ -218,7 +218,7 @@ fun SettingsScreen(
                 }
             }
 
-        item(key = "desktop-server") { LocalServerSettings.current?.invoke() }
+        item(key = "app-updates") { LocalAppUpdates.current?.invoke() }
 
         // Sources & Extensions
         item {

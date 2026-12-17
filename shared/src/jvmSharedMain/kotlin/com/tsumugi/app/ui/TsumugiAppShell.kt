@@ -81,7 +81,6 @@ import com.tsumugi.app.TsumugiContainer
 import com.tsumugi.app.data.model.MediaType
 import com.tsumugi.app.platform.LocalAppContext
 import com.tsumugi.app.platform.PlatformVideoPlayerScreen
-import com.tsumugi.app.platform.platformIsDesktop
 import com.tsumugi.app.ui.screens.CatalogExplorerScreen
 import com.tsumugi.app.ui.screens.CategoryBrowseScreen
 import com.tsumugi.app.ui.screens.DetailsScreen
@@ -158,7 +157,6 @@ fun TsumugiAppShell(
         navController.navigate("details/${type.name}/$encId")
     }
 
-    val isDesktop = remember { platformIsDesktop() }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -176,7 +174,7 @@ fun TsumugiAppShell(
                 ) else Modifier
             )
             .then(
-                if (immersive || isDesktop) Modifier
+                if (immersive) Modifier
                 else Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             )
     ) {
@@ -184,7 +182,7 @@ fun TsumugiAppShell(
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useSidebar) {
-                DesktopNavigationSidebar(
+                WideNavigationSidebar(
                     currentRoute = currentRoute ?: "archive",
                     unseenUpdatesCount = unseenUpdatesCount,
                     onSelectTab = { navigateTab(it) },
@@ -400,7 +398,7 @@ fun TsumugiAppShell(
                     }
                 }
 
-                // Bottom floating dock only when compact width (phone / narrow desktop window)
+                // Bottom floating dock only when compact width (phone)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showPrimaryChrome && !useSidebar,
                     enter = TsumugiMotion.DockEnter,
@@ -444,7 +442,7 @@ private data class DockTabSpec(
 )
 
 @Composable
-private fun DesktopNavigationSidebar(
+private fun WideNavigationSidebar(
     currentRoute: String,
     unseenUpdatesCount: Int,
     onSelectTab: (String) -> Unit,
@@ -486,7 +484,7 @@ private fun DesktopNavigationSidebar(
                 }
                 Column {
                     Text("Tsumugi", style = TsumugiType.headline, color = palette.label)
-                    Text("Desktop", style = TsumugiType.micro, color = palette.labelSecondary)
+                    Text("Android", style = TsumugiType.micro, color = palette.labelSecondary)
                 }
             }
 

@@ -22,17 +22,6 @@ kotlin {
         }
     }
 
-    jvm("desktop") {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
-            freeCompilerArgs.addAll(
-                "-opt-in=org.koitharu.kotatsu.parsers.InternalParsersApi",
-                "-opt-in=org.koitharu.kotatsu.parsers.DirectParsersAccess",
-                "-opt-in=kotlin.time.ExperimentalTime"
-            )
-        }
-    }
-
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -95,19 +84,7 @@ kotlin {
             }
         }
 
-        val desktopMain by getting {
-            dependsOn(jvmSharedMain)
-            dependencies {
-                api(project(":desktop-android-compat"))
-                implementation(compose.desktop.currentOs)
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-                implementation("io.github.dokar3:quickjs-kt:1.0.0-alpha13")
-                implementation("uk.co.caprica:vlcj:4.11.0")
-                implementation("org.json:json:20250517")
-            }
-        }
-
-        val desktopTest by getting {
+        val androidUnitTest by getting {
             dependencies {
                 implementation("junit:junit:4.13.2")
             }
@@ -135,5 +112,4 @@ room {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
     add("kspAndroid", "androidx.room:room-compiler:2.7.1")
-    add("kspDesktop", "androidx.room:room-compiler:2.7.1")
 }

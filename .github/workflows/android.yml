@@ -1,0 +1,78 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: jetbrains
+          java-version: '21'
+      - name: Build Android and run unit tests
+        run: |
+          bash gradlew --no-daemon -PtsumugiVersionCode=$((GITHUB_RUN_NUMBER + 2)) :shared:testDebugUnitTest :app:assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: android-unsigned
+      - name: Sign and verify APK
+        id: sign
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -eu
+          if [ -z "$KEY_B64" ]; then
+            echo "::warning::Signing key missing. No release published."
+            echo "Set ANDROID_KEYSTORE_BASE64 before publishing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/tsumugi.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEY_B64" | base64 --decode > "$key"
+          unset KEY_B64
+          : "${STORE_PASSWORD:?Missing ANDROID_STORE_PASSWORD}" "${KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}" "${KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -x "$signer"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out Tsumugi.apk app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs Tsumugi.apk
+          sha256sum Tsumugi.apk > Tsumugi.apk.sha256
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Publish release
+        if: steps.sign.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$((GITHUB_RUN_NUMBER + 2))
+          gh release create "android-$code" Tsumugi.apk Tsumugi.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tsumugi 1.0.$((code - 1))" --generate-notes
+

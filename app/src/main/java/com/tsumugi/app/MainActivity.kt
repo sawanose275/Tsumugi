@@ -56,24 +56,26 @@ class MainActivity : ComponentActivity() {
                     language = settings.appLanguage
                 ) {
                     val palette = LocalTsumugiPalette.current
-                    LaunchedEffect(palette.isDark) {
-                        val controller = WindowCompat.getInsetsController(window, window.decorView)
-                        controller.isAppearanceLightStatusBars = !palette.isDark
-                        controller.isAppearanceLightNavigationBars = !palette.isDark
-                    }
-                    TsumugiAppShell(
-                        container = container,
-                        installs = installs,
-                        onRouteChanged = { _, immersive ->
-                            if (!immersive) {
-                                WindowCompat.getInsetsController(window, window.decorView).apply {
-                                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-                                    show(WindowInsetsCompat.Type.systemBars())
-                                }
-                                ViewCompat.requestApplyInsets(window.decorView)
-                            }
+                    AppUpdates {
+                        LaunchedEffect(palette.isDark) {
+                            val controller = WindowCompat.getInsetsController(window, window.decorView)
+                            controller.isAppearanceLightStatusBars = !palette.isDark
+                            controller.isAppearanceLightNavigationBars = !palette.isDark
                         }
-                    )
+                        TsumugiAppShell(
+                            container = container,
+                            installs = installs,
+                            onRouteChanged = { _, immersive ->
+                                if (!immersive) {
+                                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                                        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                                        show(WindowInsetsCompat.Type.systemBars())
+                                    }
+                                    ViewCompat.requestApplyInsets(window.decorView)
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

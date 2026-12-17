@@ -12,7 +12,6 @@ data class LoadedExtensionArchive(
     val classLoader: ClassLoader
 )
 
-expect fun platformIsDesktop(): Boolean
 expect fun platformAppUserAgent(): String
 expect fun platformCreateDatabase(context: Context): TsumugiDatabase
 expect suspend fun <R> platformDatabaseTransaction(db: TsumugiDatabase, block: suspend () -> R): R

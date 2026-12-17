@@ -20,8 +20,8 @@ android {
         applicationId = "com.tsumugi.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.gradleProperty("tsumugiVersionCode").orNull?.toInt() ?: 2
+        versionName = "1.0." + (requireNotNull(versionCode) - 1)
 
         vectorDrawables {
             useSupportLibrary = true
@@ -31,7 +31,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            if (providers.gradleProperty("useLocalSigning").isPresent) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

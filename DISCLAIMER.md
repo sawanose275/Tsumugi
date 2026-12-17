@@ -21,3 +21,7 @@ Segurança e controles
 Extensões podem executar código com acesso aos dados e permissões do aplicativo. HTTPS protege o transporte, mas não garante a legitimidade do código nem dos conteúdos. Verifique a procedência antes de instalar, atualizar ou restaurar fontes. O filtro de conteúdo adulto depende das indicações dos provedores e pode falhar.
 
 Em Configurações, você pode gerenciar fontes, limpar caches e exportar seus registros. Limpar todos os dados pede confirmação, encerra o app e solicita ao Android a exclusão dos dados privados, inclusive downloads e cópias internas. Arquivos originais em outras pastas, exportações, imagens da galeria e registros mantidos por terceiros exigem exclusão separada.
+
+Atualizações do aplicativo
+
+Quando habilitada, a consulta de atualizações acessa a API pública do GitHub ao iniciar o app, com intervalo de seis horas após uma consulta bem-sucedida. O GitHub recebe o endereço IP e a versão do app. A biblioteca e os links das fontes não são enviados nessa consulta. A verificação pode ser desativada em Configurações. A instalação requer confirmação no Android.

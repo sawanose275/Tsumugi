@@ -21,7 +21,4 @@ dependencyResolutionManagement {
 rootProject.name = "Tsumugi"
 include(":app")
 include(":shared")
-include(":desktop")
-include(":server")
-include(":desktop-android-compat")
 if (providers.gradleProperty("performanceTests").isPresent) include(":benchmark")

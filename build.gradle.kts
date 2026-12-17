@@ -2,7 +2,6 @@ plugins {
     id("com.android.application") version "8.13.2" apply false
     id("com.android.library") version "8.13.2" apply false
     id("org.jetbrains.kotlin.android") version "2.2.21" apply false
-    id("org.jetbrains.kotlin.jvm") version "2.2.21" apply false
     id("org.jetbrains.kotlin.multiplatform") version "2.2.21" apply false
     id("org.jetbrains.compose") version "1.10.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
@@ -24,10 +23,7 @@ tasks.register<Zip>("sourceBundle") {
             "gradle/wrapper/*", "gradle/gradle-daemon-jvm.properties",
             "app/build.gradle.kts", "app/proguard-rules.pro", "app/src/**", "app/schemas/**",
             "shared/build.gradle.kts", "shared/src/**", "shared/schemas/**",
-            "desktop/build.gradle.kts", "desktop/src/**",
-            "server/build.gradle.kts", "server/src/**", "server/Dockerfile", "server/README.md", "server/package-windows.ps1",
-            "web/*.js", "web/*.css", "web/*.html", "web/*.svg", "web/*.txt", "web/README.md", "tools/extensions/**", "worker/*.mjs", "worker/README.md",
-            "desktop-android-compat/build.gradle.kts", "desktop-android-compat/src/**",
+            ".github/workflows/android.yml",
             "benchmark/build.gradle.kts", "benchmark/src/**")
         exclude("**/*.keystore", "**/*.jks", "**/local.properties")
     }

@@ -79,7 +79,6 @@ actual fun platformRegisterActiveContainer(container: TsumugiContainer) {
     activeAndroidContainer = container
 }
 
-actual fun platformIsDesktop(): Boolean = false
 
 actual fun platformAppUserAgent(): String = "Tsumugi/1.0 (Android)"
 
