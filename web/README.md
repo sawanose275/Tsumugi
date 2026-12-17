@@ -11,6 +11,16 @@ Biblioteca pessoal em português para filmes, séries, animes e mangás. A inter
 
 Não envie backups, mídia pessoal, arquivos de assinatura ou dados do projeto Android. O conteúdo do site publicado poderá ser acessado por visitantes. Cada navegador mantém seu próprio acervo.
 
+## Navegação
+
+- **Início** reúne os títulos em andamento, planejados, pausados e concluídos. O destaque prioriza a retomada da leitura ou reprodução.
+- **Biblioteca** filtra por mídia, status e arquivos locais.
+- **Explorar** abre por padrão quando o acervo está vazio. Cada categoria tem suas próprias fileiras. A descoberta remove repetições por identificador, vínculo MyAnimeList e nome de franquia. Títulos salvos perdem prioridade. A busca explícita permite encontrar partes e temporadas diferentes. As recomendações locais usam os gêneros dos títulos adicionados pelo Explorar.
+- **Recentes** reúne histórico, itens adicionados e atualizações. Em Atualizações, use Verificar agora. A primeira consulta registra os identificadores das unidades em IndexedDB. As próximas comparam as listas das extensões Web ativas. Alterações de URL podem ser reconhecidas como unidades novas. Não há consulta com o site fechado.
+- **Configurações** permite ordenar e ativar fontes por tipo, escolher catálogos, ocultar gêneros, mudar o tema, definir velocidade e direção das setas de leitura e gerenciar backups. O backup da biblioteca não inclui preferências, configurações privadas de fontes, verificações de capítulos ou anexos locais.
+
+A opção de catálogos Stremio em Explorar começa desativada. Ao ativá-la, os manifestos habilitados passam a receber consultas de descoberta e busca. As paletas claro e escuro são baseadas em TsumugiTheme.kt. O modo Sistema acompanha a preferência de cores do aparelho.
+
 ## Uso
 
 Abra `index.html` para experimentar. Para testar a instalação em um subdiretório, sirva a pasta por HTTP local. O cache offline é registrado em HTTPS. Quando alterar os recursos publicados, incremente o sufixo da variável `version` em `sw.js` e atualize a lista de recursos. Feche as abas antigas e abra o site novamente para ativar o novo cache.

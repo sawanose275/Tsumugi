@@ -81,3 +81,36 @@ dialog.viewer{width:min(98%,1050px);background:#0e1210;text-align:center;padding
  .featureBody{width:100%}.featureBody h1{font-size:30px}.featureBody .eyebrow{display:none}.rail{gap:12px}.rail .card,.skeleton{flex-basis:39%}#shelves h3{font-size:17px}.provider{font-size:11px}.turn{display:none}#categories{gap:5px}#categories button{padding:6px 10px}nav a{font-size:11px}.discoverHead .secondary{height:36px}
 }
 #catalogMenu{display:grid;gap:8px;margin:16px 0}#catalogMenu button{justify-content:flex-start;margin:0}#shelves section{scroll-margin-top:16px}.rail .card:focus-visible{outline-offset:-2px}
+
+:root{--line:color-mix(in srgb,var(--text) 13%,var(--bg));--selected:color-mix(in srgb,var(--mint) 19%,var(--panel))}
+header,.brand,nav{border-color:var(--line)}nav{background:var(--panel)}nav a[aria-current]{background:var(--selected);color:var(--mint)}
+nav a:hover,.secondary:hover,.circle:hover,.filters button:not(.on):hover{background:var(--raised);color:var(--text)}
+.primary:hover{background:color-mix(in srgb,var(--mint) 88%,var(--text));color:var(--ink)}
+:focus-visible{outline-color:var(--mint)}.danger{color:var(--danger)}.eyebrow{color:#eef5ee}
+#settings{width:auto;order:initial}.homeRow{grid-column:1/-1;min-width:0}.homeRow h3{margin:0;font-size:21px}
+#organize:not([hidden]){padding-top:0}#organize button{font-size:13px;padding:6px 14px}
+#prefs{padding:26px 0 110px}#prefs h2{font-size:32px}
+.prefGrid{display:grid;grid-template-columns:minmax(180px,22%) minmax(0,820px);gap:4%;margin-top:24px}
+.prefTab{width:100%;justify-content:flex-start;padding:13px 16px;border-radius:24px;color:var(--sub);font-size:14px}
+.prefTab[aria-pressed=true],.prefTab:hover{background:var(--selected);color:var(--mint)}
+#prefContent h3{margin:24px 0 10px;font-size:17px}#prefContent h3:first-child{margin-top:8px}
+.settingRow{display:flex;align-items:center;gap:10px;background:var(--panel);padding:16px 20px;border-radius:5px;margin-bottom:2px;min-height:68px}
+.settingRow>div{flex:1;min-width:0;overflow-wrap:anywhere}.settingRow strong{font-weight:550}
+.settingRow small{display:block;color:var(--sub);line-height:1.4;margin-top:3px}
+h3+.settingRow{border-radius:18px 18px 5px 5px}.settingRow:has(+h3),.settingRow:last-child{border-bottom-left-radius:18px;border-bottom-right-radius:18px}
+.settingRow .secondary,.settingRow .circle,.settingRow select,.settingRow input:not([type=checkbox]){background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:8px 14px;font-size:14px;max-width:48%}
+.settingRow [role=switch]{appearance:none;width:44px;height:26px;margin:0;background:var(--raised);border:1px solid var(--sub);border-radius:20px;padding:3px;cursor:pointer;flex:none}
+.settingRow [role=switch]:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:var(--sub)}
+.settingRow [role=switch]:checked{background:var(--mint);border-color:var(--mint)}
+.settingRow [role=switch]:checked:before{background:var(--ink);transform:translateX(18px)}
+.palettes{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px}
+.palette{flex-direction:column;align-items:stretch;border-radius:16px;background:var(--panel);border:2px solid transparent;padding:9px;font-size:13px}
+.palette[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}.palette i{height:46px;border-radius:9px}
+@media(min-width:821px){.brand{background:var(--panel)}#settings{margin-top:auto;margin-bottom:15px}
+.compact #cards{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.compact .rail .card{flex-basis:128px}}
+@media(max-width:820px){nav a{flex:1;font-size:clamp(9px,2.4vw,12px);height:66px;border-radius:12px}nav{gap:0}#settings{font-size:clamp(9px,2.4vw,12px)}
+.prefGrid{display:block;margin-top:12px}#prefMenu{display:flex;overflow:auto;margin-bottom:18px;scrollbar-width:none}.prefTab{white-space:nowrap;padding:9px 14px;width:auto}
+.settingRow{padding:12px;gap:6px}.settingRow .circle{width:30px;height:30px}.settingRow small{font-size:12px}
+.compact #cards{grid-template-columns:repeat(3,minmax(0,1fr))}.compact .rail .card{flex-basis:29%}body:has(#prefs:not([hidden])){padding-bottom:60px}}
+#organize{flex-wrap:wrap}#checkNow{margin-left:auto}.settingRow .circle:disabled{opacity:.35}.rail:has(.secondary){align-items:center;flex-wrap:wrap}
+@media(max-width:460px){#settings{font-size:9px}nav a{font-size:10px}.settingRow{font-size:13px}.palettes{grid-template-columns:repeat(2,minmax(0,1fr))}.palette{font-size:12px}}

@@ -77,12 +77,13 @@ function poster(t){
 document.addEventListener('error',e=>{if(e.target.matches?.('.poster img'))e.target.remove()},true);
 const data=()=>items;
 function hero(){
- const el=$('#hero');el.replaceChildren();
+ const el=$('#hero');el.replaceChildren();delete el.dataset.id;
  if(page!=='inicio'||query.value||!items.length)return;
- const list=items.slice().sort((a,b)=>b.updated-a.updated).slice(0,5);
+ const list=items.filter(t=>(filter==='ALL'||filter===t.kind)&&t.status==='IN_PROGRESS'&&t.percent<100).sort((a,b)=>b.updated-a.updated).slice(0,5);
+ if(!list.length)return;
  slide=(slide+list.length)%list.length;
- const t=list[slide], readable=!!t.fileCount;
- el.innerHTML='<div class="scene"></div><div><div class="eyebrow">Na sua biblioteca</div><h1>'+esc(t.title)+'</h1>'+
+ const t=list[slide], readable=!!t.fileCount;el.dataset.id=t.id;
+ el.innerHTML='<div class="scene"></div><div><div class="eyebrow">Continuar</div><h1>'+esc(t.title)+'</h1>'+
  '<div class="row meta">'+[types[t.kind],t.year,states[t.status],t.percent?t.percent+'%':''].filter(Boolean).map(esc).join('<i></i>')+'</div>'+
  '<p class="blurb">'+esc(t.description)+'</p><div class="row"><button class="primary" id="go">'+
  (readable?icon(t.kind==='MANGA'?'read':'play')+(t.kind==='MANGA'?(t.percent&&t.percent<100?'Continuar lendo':'Ler agora'):(t.percent&&t.percent<100?'Continuar':'Assistir')):icon('info')+'Ver detalhes')+'</button>'+
@@ -94,9 +95,13 @@ function hero(){
  else scene.style.backgroundImage='linear-gradient(135deg,#203b2f,#101d19)';
  $('#go').onclick=()=>readable?view(t):details(t);
  if($('#info'))$('#info').onclick=()=>details(t);
- el.querySelectorAll('[data-slide]').forEach(b=>b.onclick=()=>{slide=+b.dataset.slide;hero()});
+ el.querySelectorAll('[data-slide]').forEach(b=>b.onclick=()=>{slide=+b.dataset.slide;render()});
 }
 function render(){
+ const configuring=page==='configuracoes';
+ $('#prefs').hidden=!configuring;
+ for(const el of document.querySelectorAll('.search,#add,footer'))el.hidden=configuring;
+ if(configuring){for(const el of document.querySelectorAll('#explore,#hero,#library'))el.hidden=true;preferences.show();return}
  const exploring=page==='explorar';
  $('#explore').hidden=!exploring;$('#library').hidden=exploring;$('#hero').hidden=exploring;
  query.placeholder=exploring?'Buscar em Explorar':'Buscar na biblioteca';
@@ -104,20 +109,22 @@ function render(){
  if(exploring){explore.render();return}
  hero();
  const q=query.value.trim().toLocaleLowerCase();
- shown=items.filter(t=>(page!=='historico'||t.updated)&&(filter==='ALL'||t.kind===filter)&&t.title.toLocaleLowerCase().includes(q));
+ shown=items.filter(t=>(filter==='ALL'||t.kind===filter)&&t.title.toLocaleLowerCase().includes(q));
+ preferences.organize();
  const key=$('#order').value;
  shown.sort((a,b)=>key==='title'?a.title.localeCompare(b.title,'pt-BR'):key==='recent'?(b.updated||b.added||0)-(a.updated||a.added||0):Number(b[key]||0)-Number(a[key]||0));
  $('#title').textContent=q?'Resultados':page==='historico'?'Recentes':page==='inicio'?'Início':'Minha biblioteca';
  $('#count').textContent=shown.length;
  $('#filters').innerHTML=['ALL',...Object.keys(types)].map((key,i)=>'<button data-key="'+key+'" aria-pressed="'+(key===filter)+'" class="'+(key===filter?'on':'')+'">'+names[i]+'</button>').join('');
- const empty=!items.length&&!q&&filter==='ALL'&&page!=='historico'
+ const empty=preferences.emptyUpdates()||(!items.length&&!q&&filter==='ALL'&&page!=='historico'
   ?'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Explorar</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>'
-  :'<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>';
- $('#cards').innerHTML=shown.map((t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(t.updated).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.unit||states[t.status])+'</em></button>').join('')||empty;
+  :'<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>');
+ const card=(t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(preferences.recentTime(t)).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.newUnits?t.newUnits+' novas unidades':t.unit||states[t.status])+'</em></button>';
+ $('#cards').innerHTML=preferences.cards(card)||empty;
  $('#note').textContent='Acervo salvo neste navegador';
 }
 function navigate(){
- page=location.hash.slice(1)||(items.length?'inicio':'explorar');if(page==='recentes')page='historico';filter='ALL';query.value='';slide=0;
+ page=location.hash.slice(1)||(items.length?'inicio':'explorar');if(page==='recentes')page='historico';preferences.reset();filter='ALL';query.value='';slide=0;
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  render();window.scrollTo(0,0);
 }
@@ -128,11 +135,13 @@ $('#cards').onclick=e=>{
  if(e.target.id==='reset'){location.hash='biblioteca';navigate()}
  if(e.target.id==='emptyAdd')$('#add').click();
  if(e.target.id==='emptySources')location.hash='explorar';
+ if(e.target.id==='checkNow')preferences.checkUpdates();
  if(e.target.id==='emptyBackup')$('#backup').click();
 };
 query.oninput=()=>page==='explorar'?explore.schedule():render();$('#order').onchange=render;
-window.onkeydown=e=>{if(!panel.open&&e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus()}};
+window.onkeydown=e=>{if(!panel.open&&page!=='configuracoes'&&e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus()}};
 function details(t){
+ if(t.newUnits){t.newUnits=0;try{save(items)}catch{notify('Não foi possível marcar como visto.')}}
  openDialog(head('Detalhes')+'<div class="row detail">'+poster(t)+'<div><h2>'+esc(t.title)+'</h2><span class="muted">'+[types[t.kind],t.year,states[t.status],t.percent+'%'].filter(Boolean).map(esc).join(' · ')+'</span></div></div><p>'+esc(t.description)+'</p>'+
  (t.fileCount?'<button class="primary" id="view">'+(t.kind==='MANGA'?'Ler':'Assistir')+'</button>':'')+
  '<button class="secondary" id="edit">Editar título e progresso</button><button class="danger" id="remove">Remover da biblioteca</button>');
@@ -145,6 +154,7 @@ function details(t){
   if(!confirm('Remover “'+t.title+'” e os arquivos salvos para esta obra neste navegador?'))return;
   try{
    if(t.fileCount)await media(t.id,null);
+   if(t.webSource)await media(['chapters',t.id],null).catch(()=>{});
    save(items.filter(a=>a!==t));panel.close();
   }catch{alert('Não foi possível remover o título.')}
  };
@@ -194,6 +204,7 @@ function editor(t){
 }
 $('#add').onclick=()=>editor();
 function record(t,position,percent,unit){
+ t.lastRead=Date.now();
  try{update(t,{position,percent,unit,status:percent===100?'COMPLETED':'IN_PROGRESS'})}
  catch{alert('Não foi possível salvar o progresso neste navegador.')}
 }
@@ -221,15 +232,15 @@ async function view(t){
    if(!touch||e.touches.length)return;
    const dx=e.changedTouches[0].clientX-touch.clientX;
    const dy=e.changedTouches[0].clientY-touch.clientY;
-   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*2)turn(i+(dx<0?1:-1));
+   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*2)turn(i+(dx<0?1:-1)*pref.direction);
    touch=null;
   };
-  panel.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();turn(i+(e.key==='ArrowRight'?1:-1))}};
+  panel.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();turn(i+(e.key==='ArrowRight'?1:-1)*pref.direction)}};
   panel.addEventListener('close',()=>panel.onkeydown=null,{once:true});
  }else{
   const video=document.createElement('video');video.controls=true;video.playsInline=true;
   video.src=URL.createObjectURL(files[0]);urls.push(video.src);target.append(video);
-  video.onloadedmetadata=()=>{if(t.percent<100)video.currentTime=t.position??video.duration*t.percent/100};
+  video.onloadedmetadata=()=>{video.playbackRate=pref.speed;if(t.percent<100)video.currentTime=t.position??video.duration*t.percent/100};
   video.onerror=()=>target.append('Formato não suportado por este navegador.');
   let last=0;
   function storeTime(){
@@ -254,13 +265,13 @@ function readPages(t,unit,pages,reportProgress=()=>{}){
   $('#backPage').disabled=!n;$('#forward').disabled=n===pages.length-1;
  }
  $('#backPage').onclick=()=>turn(-1);$('#forward').onclick=()=>turn(1);
- panel.onkeydown=e=>{if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)};
+ panel.onkeydown=e=>{if(e.key==='ArrowRight')turn(pref.direction);if(e.key==='ArrowLeft')turn(-pref.direction)};
  panel.addEventListener('close',()=>panel.onkeydown=null,{once:true});turn(0);
 }
 function playVideo(t,unit,url,reportProgress=()=>{}){
  openDialog(head(unit.name)+'<video controls playsinline></video><p class="muted"></p>','viewer');
  const video=panel.querySelector('video'),error=panel.querySelector('p');
- video.onloadedmetadata=()=>{if(t.progress?.unitId===unit.id&&t.progress.percent<100)video.currentTime=t.progress.position};
+ video.onloadedmetadata=()=>{video.playbackRate=pref.speed;if(t.progress?.unitId===unit.id&&t.progress.percent<100)video.currentTime=t.progress.position};
  let last=0;
  function report(){
   if(Number.isFinite(video.duration)&&video.duration>0){
@@ -272,9 +283,9 @@ function playVideo(t,unit,url,reportProgress=()=>{}){
  panel.addEventListener('close',()=>{report();video.onpause=null;video.pause();video.removeAttribute('src');video.load()},{once:true});
  video.src=url;
 }
-function settings(){
- openDialog(head('Configurações')+'<p>'+items.length+' '+(items.length===1?'título':'títulos')+' neste navegador</p><button class="primary" id="manageSources">Fontes e extensões</button><button class="secondary" id="restore">Importar backup JSON</button><button class="secondary" id="export">Exportar backup</button><p class="muted">Aceita backups do Tsumugi (Android, PC ou Web). Os dados ficam salvos apenas neste navegador.</p><p class="muted metaLine">Tsumugi Web · <a href="LICENSE.txt" target="_blank" rel="noopener">GPL v3</a></p>');
- $('#manageSources').onclick=directSearch;
+function backupDialog(){
+ openDialog(head('Backup da biblioteca')+'<p>'+items.length+' '+(items.length===1?'título':'títulos')+' neste navegador</p><button class="secondary" id="restore">Importar backup JSON</button><button class="secondary" id="export">Exportar backup</button><p class="muted">Aceita backups do Tsumugi (Android, PC ou Web). Os dados ficam salvos apenas neste navegador.</p><p class="muted metaLine">Tsumugi Web · <a href="LICENSE.txt" target="_blank" rel="noopener">GPL v3</a></p>');
+
  $('#restore').onclick=()=>$('#json').click();
  $('#export').disabled=!items.length;
  $('#export').onclick=()=>{
@@ -285,7 +296,7 @@ function settings(){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  };
 }
-$('#settings').onclick=settings;
+
 $('#backup').onclick=()=>$('#json').click();
 function parseBackup(raw){
  if(!Array.isArray(raw?.library)||!raw.library.length||raw.library.length>20000)throw Error();
@@ -302,11 +313,11 @@ function parseBackup(raw){
   const percent=Math.min(100,Math.round(num(p?.percent??(status==='COMPLETED'?100:0))));
   return {id:clean(t.id,4608),kind,title:clean(t.title),year:clean(t.year,8),description:clean(t.description,4000),
    cover:safeURL(web?t.cover:t.coverUrl),backdrop:safeURL(web?t.backdrop:t.backdropUrl),
-   added:num(web?t.added:t.addedAt),updated:num(web?t.updated:p?.updatedAt||t.lastOpenedAt),
+   lastRead:num(web?t.lastRead:p?.updatedAt||t.lastOpenedAt),added:num(web?t.added:t.addedAt),updated:num(web?t.updated:p?.updatedAt||t.lastOpenedAt),
    webSource:web?clean(t.webSource,512):'',webUrl:web?safeURL(t.webUrl):'',
    nativeSource:web?clean(t.nativeSource,160):'',nativeId:web?clean(t.nativeId,4096):'',
    status,percent,unit:clean(web?t.unit:p?.unitLabel),onlineUnit:clean(web?t.onlineUnit:p?.episodeId,4096),
-   position:web&&Number.isFinite(t.position)?(kind==='MANGA'?Math.floor(num(t.position)):num(t.position)):undefined};
+   genres:web&&Array.isArray(t.genres)?t.genres.slice(0,25).map(x=>clean(x,60)):[],position:web&&Number.isFinite(t.position)?(kind==='MANGA'?Math.floor(num(t.position)):num(t.position)):undefined};
  });
 }
 $('#json').onchange=async e=>{

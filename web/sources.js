@@ -25,7 +25,7 @@ async function lookup(key,q){
  if(service==='tsu')return extensions.lookup(+type,q);
  const provider=service==='addon'?providers[+type]:null;
  const catalog=provider?.catalogs[+key.split(':')[2]];
- if(!catalog)throw Error('Adicione ou selecione uma fonte.');
+ if(!catalog||provider.enabled===false)throw Error('Adicione ou selecione uma fonte.');
  const root=provider.root;
  const result=await directJSON(root+'/catalog/'+encodeURIComponent(catalog.type)+'/'+encodeURIComponent(catalog.id)+(catalog.search?'/search='+encodeURIComponent(q):'')+'.json');
  return result.metas.filter(m=>m.id&&m.name&&(catalog.search||m.name.toLowerCase().includes(q.toLowerCase()))).slice(0,40).map(m=>{
@@ -43,6 +43,9 @@ async function readManifest(address){
  const stream=manifest.resources?.some(r=>(r.name||r)==='stream')||false;
  if(!catalogs.length&&!stream)throw Error('O manifesto não oferece catálogos de vídeo ou streams compatíveis.');
  return {root,name:String(manifest.name||url.hostname),catalogs,stream,meta:manifest.resources?.some(r=>(r.name||r)==='meta')||false};
+}
+function replaceProviders(next){
+ localStorage.setItem(providersKey,JSON.stringify(next));providers=next;
 }
 function saveManifest(manifest){
  const next=[...providers.filter(p=>p.root!==manifest.root),manifest];
@@ -77,7 +80,7 @@ function directSearch(){
  $('#manageWeb').onclick=()=>extensions.manager();
  const form=panel.querySelector('form'),select=form.elements.catalog,results=$('#matches'),status=form.querySelector('p');
  form.elements.term.value=query.value;
- providers.forEach((p,i)=>p.catalogs.forEach((c,j)=>select.add(new Option(p.name+' · '+c.name,'addon:'+i+':'+j))));
+ providers.forEach((p,i)=>p.enabled!==false&&p.catalogs.forEach((c,j)=>select.add(new Option(p.name+' · '+c.name,'addon:'+i+':'+j))));
  nativeSources.addOptions(select);
  extensions.addOptions(select);
  if(!select.options.length){
@@ -107,7 +110,7 @@ function directSearch(){
  };
 }
 async function seriesEpisodes(id){
- const candidates=providers.filter(p=>p.meta||p.meta===undefined&&p.catalogs.some(c=>c.type==='series'));
+ const candidates=providers.filter(p=>p.enabled!==false&&(p.meta||p.meta===undefined&&p.catalogs.some(c=>c.type==='series')));
  for(const p of candidates){
   try{
    const data=await directJSON(p.root+'/meta/series/'+encodeURIComponent(id)+'.json');
@@ -124,7 +127,7 @@ function attachOnline(t){
  const button=document.createElement('button');button.className='primary';button.textContent='Assistir por fonte';
  $('#edit').before(button);
  button.onclick=async()=>{
-  const sources=providers.filter(p=>p.stream);
+  const sources=providers.filter(p=>p.enabled!==false&&p.stream);
   if(!sources.length)return sourceManager();
   const series=t.kind!=='MOVIE',kind=series?'series':'movie';
   openDialog(head(t.title)+'<form><label>Fonte<select name="provider"></select></label><label>Episódio ou filme<select name="episode"></select></label><button disabled class="primary">Consultar vídeos</button></form><p role="status" class="muted"></p><div id="links"></div>');

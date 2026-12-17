@@ -160,6 +160,15 @@ const extensions=(()=>{
    if(enabled)select.add(new Option(rule.name+' · '+types[kinds[rule.type]],'tsu:'+n));
   });
  }
+ function chapterSource(t){
+  return saved.find(x=>x.enabled&&x.rule.chapters&&identity(x.rule)===t.webSource)?.rule;
+ }
+ async function chapterIds(t){
+  const source=chapterSource(t);check(source,'Fonte ausente ou desativada.');
+  const rows=await read(source,'chapters',resolve(t.webUrl,source));
+  check(rows.length,'Nenhuma unidade encontrada.');
+  return [...new Set(rows.map(u=>u.id))];
+ }
  function attach(t){
   const action=document.createElement('button');action.className='primary';
   action.textContent=t.kind==='MANGA'?'Ler pela fonte':'Assistir pela fonte';
@@ -397,5 +406,5 @@ const extensions=(()=>{
    section.append(row);
   }
  }
- return {lookup,attach,addOptions,manager,validate,importBytes,fetchPublic:download};
+ return {chapterSource,chapterIds,lookup,attach,addOptions,manager,validate,importBytes,fetchPublic:download,entries:()=>saved.slice(),replace:persist};
 })();
