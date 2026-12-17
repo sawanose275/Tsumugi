@@ -23,7 +23,7 @@ Abra `index.html` para experimentar. Para testar a instalação em um subdiretó
 
 ## Fontes pelo navegador
 
-A distribuição pública começa sem fontes. Em **Fontes**, adicione uma extensão JSON ou informe um manifesto Stremio HTTPS de confiança. O navegador mantém a configuração localmente. A importação de um backup preserva títulos e progresso, inclusive quando o adaptador original está ausente.
+A aba **Explorar** usa metadados do Cinemeta com IDs e notas do IMDb, AniList e MyAnimeList via Jikan. As buscas são enviadas aos catálogos correspondentes à categoria selecionada. As imagens vêm desses serviços. Se o Jikan falhar, as listas de populares usam o AniList com links para o MyAnimeList. A edição pública começa sem extensões de reprodução ou leitura. Em **Fontes**, adicione uma extensão JSON ou informe um manifesto Stremio HTTPS de confiança. O navegador mantém a configuração localmente. A importação de um backup preserva títulos e progresso, inclusive quando o adaptador original está ausente.
 
 Um manifesto pode oferecer catálogo, metadados ou reprodução. Para listar episódios de séries com ID IMDb, adicione um manifesto que ofereça o recurso `meta`. Para assistir, adicione um que ofereça `stream`. O navegador precisa aceitar o formato e conseguir acessar a mídia. Os manifestos exigem acesso direto por CORS.
 

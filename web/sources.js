@@ -4,7 +4,7 @@ const providersKey=base+':manifests';
 let providers=[];
 try{providers=JSON.parse(localStorage.getItem(providersKey)||'[]').filter(p=>safeURL(p.root))}catch{}
 async function directJSON(url,opts={}){
- const r=await fetch(url,{...opts,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
+ const r=await fetch(url,{...opts,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:opts.signal||AbortSignal.timeout(17000)});
  if(!r.ok)throw Error(r.status===429?'Limite de consultas atingido. Tente novamente mais tarde.':'A fonte respondeu com erro '+r.status+'.');
  const json=await r.json();
  if(json.errors?.length)throw Error('A fonte não conseguiu processar a pesquisa.');
@@ -114,6 +114,10 @@ async function seriesEpisodes(id){
    if(Array.isArray(data.meta?.videos)&&data.meta.videos.length)return data.meta.videos;
   }catch{}
  }
+ if(/^tt\d+$/.test(id)){
+  const data=await directJSON('https://v3-cinemeta.strem.io/meta/series/'+id+'.json');
+  if(data.meta?.videos?.length)return data.meta.videos;
+ }
  throw Error('Adicione um manifesto com metadados de séries ou atualize o manifesto instalado para listar episódios.');
 }
 function attachOnline(t){
@@ -155,4 +159,4 @@ function attachOnline(t){
  };
 }
 $('#sources').onclick=directSearch;
-query.addEventListener('keydown',e=>{if(e.key==='Enter')directSearch()});
+query.addEventListener('keydown',e=>{if(e.key==='Enter'){if(page==='explorar')explore.render();else directSearch()}});

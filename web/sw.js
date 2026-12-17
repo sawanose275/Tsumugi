@@ -1,6 +1,6 @@
 const prefix='tsumugi:'+self.registration.scope;
-const version=prefix+'v9';
-const resources=['./','./index.html','./app.js','./sources.js','./converter.js','./extensions.js','./repositories.js','./native-sources.js','./native-ui.js','./style.css','./icon.svg','./LICENSE.txt'];
+const version=prefix+'v10';
+const resources=['./','./index.html','./app.js','./sources.js','./explore.js','./converter.js','./extensions.js','./repositories.js','./native-sources.js','./native-ui.js','./style.css','./icon.svg','./LICENSE.txt'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(resources))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==version).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',e=>{

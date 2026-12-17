@@ -1,6 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const paths = {
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
  home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',books:'M4 4v16M9 4v16m5-15 6 14',
  clock:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
@@ -96,22 +97,27 @@ function hero(){
  el.querySelectorAll('[data-slide]').forEach(b=>b.onclick=()=>{slide=+b.dataset.slide;hero()});
 }
 function render(){
+ const exploring=page==='explorar';
+ $('#explore').hidden=!exploring;$('#library').hidden=exploring;$('#hero').hidden=exploring;
+ query.placeholder=exploring?'Buscar em Explorar':'Buscar na biblioteca';
+ $('#note').textContent='Acervo salvo neste navegador';
+ if(exploring){explore.render();return}
  hero();
  const q=query.value.trim().toLocaleLowerCase();
  shown=items.filter(t=>(page!=='historico'||t.updated)&&(filter==='ALL'||t.kind===filter)&&t.title.toLocaleLowerCase().includes(q));
  const key=$('#order').value;
  shown.sort((a,b)=>key==='title'?a.title.localeCompare(b.title,'pt-BR'):key==='recent'?(b.updated||b.added||0)-(a.updated||a.added||0):Number(b[key]||0)-Number(a[key]||0));
- $('#title').textContent=q?'Resultados':page==='historico'?'Histórico':'Minha biblioteca';
+ $('#title').textContent=q?'Resultados':page==='historico'?'Recentes':page==='inicio'?'Início':'Minha biblioteca';
  $('#count').textContent=shown.length;
  $('#filters').innerHTML=['ALL',...Object.keys(types)].map((key,i)=>'<button data-key="'+key+'" aria-pressed="'+(key===filter)+'" class="'+(key===filter?'on':'')+'">'+names[i]+'</button>').join('');
  const empty=!items.length&&!q&&filter==='ALL'&&page!=='historico'
-  ?'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Fontes</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>'
+  ?'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Explorar</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>'
   :'<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>';
  $('#cards').innerHTML=shown.map((t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(t.updated).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.unit||states[t.status])+'</em></button>').join('')||empty;
  $('#note').textContent='Acervo salvo neste navegador';
 }
 function navigate(){
- page=location.hash.slice(1)||'inicio';filter='ALL';query.value='';slide=0;
+ page=location.hash.slice(1)||(items.length?'inicio':'explorar');if(page==='recentes')page='historico';filter='ALL';query.value='';slide=0;
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  render();window.scrollTo(0,0);
 }
@@ -121,10 +127,10 @@ $('#cards').onclick=e=>{
  const b=e.target.closest('[data-card]');if(b)details(shown[b.dataset.card]);
  if(e.target.id==='reset'){location.hash='biblioteca';navigate()}
  if(e.target.id==='emptyAdd')$('#add').click();
- if(e.target.id==='emptySources')$('#sources').click();
+ if(e.target.id==='emptySources')location.hash='explorar';
  if(e.target.id==='emptyBackup')$('#backup').click();
 };
-query.oninput=render;$('#order').onchange=render;
+query.oninput=()=>page==='explorar'?explore.schedule():render();$('#order').onchange=render;
 window.onkeydown=e=>{if(!panel.open&&e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus()}};
 function details(t){
  openDialog(head('Detalhes')+'<div class="row detail">'+poster(t)+'<div><h2>'+esc(t.title)+'</h2><span class="muted">'+[types[t.kind],t.year,states[t.status],t.percent+'%'].filter(Boolean).map(esc).join(' · ')+'</span></div></div><p>'+esc(t.description)+'</p>'+
@@ -315,5 +321,5 @@ $('#json').onchange=async e=>{
   save([...items,...add]);panel.close();location.hash='biblioteca';navigate();notify('Backup importado');
  }catch{alert('Não foi possível importar. Confira o formato JSON, o limite de 32 MB e o espaço disponível.')}
 };
-navigate();
+window.addEventListener("DOMContentLoaded",navigate);
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Modo offline indisponível.'));
