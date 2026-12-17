@@ -17,27 +17,11 @@ const safeURL = x=>typeof x==='string' && /^https:\/\//i.test(x)?x:'';
 const types={MOVIE:'Filme',SERIES:'Série',ANIME:'Anime',MANGA:'Mangá'};
 const states={PLAN:'Planejado',IN_PROGRESS:'Em andamento',PAUSED:'Pausado',COMPLETED:'Concluído'};
 const names=['Todos','Filmes','Séries','Animes','Mangás'];
-const stories=[
- 'Ao nascer do sol, Lia encontrou uma carta dentro da velha caixa de correio. O envelope tinha o selo de uma vila que desaparecera dos mapas havia cem anos.',
- 'A carta trazia uma só instrução. “Siga o vento até ouvir o sino.” Lia prendeu o cachecol vermelho e tomou a trilha que subia por entre os pinheiros.',
- 'Quando o vale se abriu diante dela, um som de bronze atravessou a neblina. No fundo da carta, antes em branco, começou a surgir um mapa.',
- 'Lia reconheceu a curva do rio, a ponte de madeira e o jardim da avó. O mapa não apontava para um lugar perdido. Mostrava o caminho de volta para casa.'
-];
-const demo=[
- ['Além do Vale','MANGA',2025,'Uma jovem viajante segue uma trilha esquecida entre montanhas e descobre os segredos de um vale perdido.'],
- ['Sol de Cinzas','ANIME',2024,'Um andarilho retorna à cidade onde o sol nunca se põe.'],
- ['Oceano Profundo','MOVIE',2023,'Um mergulho em busca do último canto de uma baleia.'],
- ['Flores de Tinta','MANGA',2025,'As flores de um velho caderno começam a crescer fora das páginas.'],
- ['Estação Verão','SERIES',2024,'O último bonde do bairro reúne antigos amigos.'],
- ['Órbita Vermelha','MOVIE',2026,'Sozinha em um mundo de areia, uma astronauta recebe um sinal inesperado.']
-].map(([title,kind,year,description],art)=>({id:'demo'+art,title,kind,year,description,art,status:'PLAN',percent:0,updated:0}));
 const panel=$('#panel'), query=$('#query');
 const base='tsumugi-web-v1:'+location.pathname.replace(/index\.html$/,'');
-let items=[], sample={}, filter='ALL', slide=0, page, shown=[], timer, urls=[], db;
+let items=[], filter='ALL', slide=0, page, shown=[], timer, urls=[], db;
 try{
  items=JSON.parse(localStorage.getItem(base)||'[]');
- sample=JSON.parse(localStorage.getItem(base+':example')||'{}');
- Object.assign(demo[0],sample);
 }catch{ alert('Não foi possível abrir os dados locais. Verifique as permissões do navegador.'); }
 function notify(text){
  const el=$('#toast'); el.textContent=text;el.hidden=false;
@@ -49,8 +33,7 @@ function save(list){
 }
 function update(item,changes){
  Object.assign(item,changes,{updated:Date.now()});
- if(item.art===0) localStorage.setItem(base+':example',JSON.stringify(item));
- else save(items);
+ save(items);
 }
 function filesDB(){
  return db??=new Promise((resolve,reject)=>{
@@ -85,35 +68,30 @@ panel.onclose=()=>{
  panel.replaceChildren();urls.forEach(u=>URL.revokeObjectURL(u));urls=[];render();
 };
 function poster(t){
- const art=t.art??(t.title.length%6);
- return '<span class="poster '+(t.art==null?'placeholder':'art')+'" style="background-position:'+art%3*50+'% '+Math.floor(art/3)*100+'%">'+
- (t.art==null?'<span class="coverTitle">'+esc(t.title)+'</span>':'')+
+ return '<span class="poster placeholder"><span class="coverTitle">'+esc(t.title)+'</span>'+
  (t.cover?'<img loading="lazy" alt="" src="'+esc(safeURL(t.cover))+'">':'')+
  '<small>'+icon(t.kind==='MANGA'?'read':'play')+types[t.kind]+'</small>'+
  (t.percent?'<span class="track"><b style="width:'+t.percent+'%"></b></span>':'')+'</span>';
 }
 document.addEventListener('error',e=>{if(e.target.matches?.('.poster img'))e.target.remove()},true);
 let remoteItems=null;
-const data=()=>remoteItems??(items.length?items:demo);
+const data=()=>remoteItems??items;
 function hero(){
  const el=$('#hero');el.replaceChildren();
  if(page!=='inicio'||query.value||!data().length)return;
  const list=data().slice().sort((a,b)=>b.updated-a.updated).slice(0,5);
  slide=(slide+list.length)%list.length;
- const t=list[slide], readable=!t.ticket&&(t.art===0||t.fileCount);
- el.innerHTML='<div class="scene"></div><div><div class="eyebrow">'+(t.art!=null?'Coleção de exemplo':'Na sua biblioteca')+'</div><h1>'+esc(t.title)+'</h1>'+
- '<div class="row meta">'+[types[t.kind],t.year,t.art===0?'4 páginas':states[t.status],t.percent?t.percent+'%':''].filter(Boolean).map(esc).join('<i></i>')+'</div>'+
+ const t=list[slide], readable=!t.ticket&&!!t.fileCount;
+ el.innerHTML='<div class="scene"></div><div><div class="eyebrow">Na sua biblioteca</div><h1>'+esc(t.title)+'</h1>'+
+ '<div class="row meta">'+[types[t.kind],t.year,states[t.status],t.percent?t.percent+'%':''].filter(Boolean).map(esc).join('<i></i>')+'</div>'+
  '<p class="blurb">'+esc(t.description)+'</p><div class="row"><button class="primary" id="go">'+
  (readable?icon(t.kind==='MANGA'?'read':'play')+(t.kind==='MANGA'?(t.percent&&t.percent<100?'Continuar lendo':'Ler agora'):(t.percent&&t.percent<100?'Continuar':'Assistir')):icon('info')+'Ver detalhes')+'</button>'+
  (readable?'<button class="circle" id="info" aria-label="Ver detalhes">'+icon('info')+'</button>':'')+'</div></div>'+
  (list.length>1?'<div class="row dots">'+list.map((_,i)=>'<button data-slide="'+i+'" aria-label="Destaque '+(i+1)+'" class="'+(slide===i?'active':'')+'"></button>').join('')+'</div><div class="row arrows"><button data-slide="'+(slide-1)+'" aria-label="Anterior">'+icon('left')+'</button><button data-slide="'+(slide+1)+'" aria-label="Próximo">'+icon('right')+'</button></div>':'');
  const bg=safeURL(t.backdrop)||safeURL(t.cover);
  const scene=el.querySelector('.scene');
- if(bg)scene.style.backgroundImage='url('+JSON.stringify(bg)+'),url(vale.jpg)';
- else if(t.art>0){
-  scene.style.backgroundImage='url(capas.jpg)';scene.style.backgroundSize='300% auto';
-  scene.style.backgroundPosition=t.art%3*50+'% '+(t.art<3?'18%':'82%');
- }else scene.style.backgroundImage='url(vale.jpg)';
+ if(bg)scene.style.backgroundImage='url('+JSON.stringify(bg)+')';
+ else scene.style.backgroundImage='linear-gradient(135deg,#203b2f,#101d19)';
  $('#go').onclick=()=>readable?view(t):details(t);
  if($('#info'))$('#info').onclick=()=>details(t);
  el.querySelectorAll('[data-slide]').forEach(b=>b.onclick=()=>{slide=+b.dataset.slide;hero()});
@@ -128,9 +106,12 @@ function render(){
  $('#title').textContent=q?'Resultados':page==='historico'?'Histórico':'Minha biblioteca';
  $('#count').textContent=shown.length;
  $('#filters').innerHTML=['ALL',...Object.keys(types)].map((key,i)=>'<button data-key="'+key+'" aria-pressed="'+(key===filter)+'" class="'+(key===filter?'on':'')+'">'+names[i]+'</button>').join('');
- $('#cards').innerHTML=shown.map((t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(t.updated).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.unit||states[t.status])+'</em></button>').join('')||
- '<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>';
- $('#note').textContent=remoteItems?'Biblioteca do servidor':items.length?'Acervo salvo neste navegador':'Os exemplos saem de cena quando você adiciona seu primeiro título.';
+ const empty=!data().length&&!q&&filter==='ALL'&&page!=='historico'
+  ?(remoteItems?'<div class="empty">A biblioteca do servidor está vazia. Use <strong>Buscar nas fontes</strong> para adicionar títulos.</div>'
+   :'<div class="empty">Sua biblioteca está vazia. Adicione um título, configure uma fonte ou importe um backup.<div class="row"><button class="primary" id="emptyAdd">Adicionar título</button><button class="secondary" id="emptySources">Fontes</button><button class="secondary" id="emptyBackup">Importar backup</button></div></div>')
+  :'<div class="empty">'+(page==='historico'&&!q?'Seu histórico aparecerá aqui quando você ler ou assistir a um título.':'Nenhum título encontrado.')+'<button class="secondary" id="reset">Ver biblioteca</button></div>';
+ $('#cards').innerHTML=shown.map((t,i)=>'<button class="card" data-card="'+i+'">'+poster(t)+'<strong>'+esc(t.title)+'</strong><em>'+esc(page==='historico'?new Date(t.updated).toLocaleDateString('pt-BR'):(t.year||types[t.kind]))+' · '+esc(t.unit||states[t.status])+'</em></button>').join('')||empty;
+ $('#note').textContent=remoteItems?'Biblioteca do servidor':'Acervo salvo neste navegador';
 }
 function navigate(){
  page=location.hash.slice(1)||'inicio';filter='ALL';query.value='';slide=0;
@@ -142,17 +123,18 @@ $('#filters').onclick=e=>{if(e.target.dataset.key){filter=e.target.dataset.key;r
 $('#cards').onclick=e=>{
  const b=e.target.closest('[data-card]');if(b)details(shown[b.dataset.card]);
  if(e.target.id==='reset'){location.hash='biblioteca';navigate()}
+ if(e.target.id==='emptyAdd')$('#add').click();
+ if(e.target.id==='emptySources')$('#sources').click();
+ if(e.target.id==='emptyBackup')$('#backup').click();
 };
 query.oninput=render;$('#order').onchange=render;
 window.onkeydown=e=>{if(!panel.open&&e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus()}};
 function details(t){
  if(t.ticket)return serverDetails(t);
- const example=t.art!=null;
- openDialog(head(example?'Exemplo':'Detalhes')+'<div class="row detail">'+poster(t)+'<div><h2>'+esc(t.title)+'</h2><span class="muted">'+[types[t.kind],t.year,states[t.status],t.percent+'%'].filter(Boolean).map(esc).join(' · ')+'</span></div></div><p>'+esc(t.description)+'</p>'+
- (t.art===0||t.fileCount?'<button class="primary" id="view">'+(t.kind==='MANGA'?'Ler':'Assistir')+'</button>':'')+
- (example?'<p class="muted">Título fictício da coleção de exemplo.</p>':'<button class="secondary" id="edit">Editar título e progresso</button><button class="danger" id="remove">Remover da biblioteca</button>'));
+ openDialog(head('Detalhes')+'<div class="row detail">'+poster(t)+'<div><h2>'+esc(t.title)+'</h2><span class="muted">'+[types[t.kind],t.year,states[t.status],t.percent+'%'].filter(Boolean).map(esc).join(' · ')+'</span></div></div><p>'+esc(t.description)+'</p>'+
+ (t.fileCount?'<button class="primary" id="view">'+(t.kind==='MANGA'?'Ler':'Assistir')+'</button>':'')+
+ '<button class="secondary" id="edit">Editar título e progresso</button><button class="danger" id="remove">Remover da biblioteca</button>');
  if($('#view'))$('#view').onclick=()=>view(t);
- if(example)return;
  if(t.webSource)extensions.attach(t);
  if(t.nativeSource)nativeSources.attach(t);
  if(t.kind!=='MANGA'&&/^tt\d+$/.test(t.id))attachOnline(t);
@@ -215,7 +197,7 @@ function record(t,position,percent,unit){
 }
 async function view(t){
  let files;
- try{files=t.art===0?stories:await media(t.id)}catch{}
+ try{files=await media(t.id)}catch{}
  if(!files?.length)return alert('Arquivo indisponível. Edite o título e anexe o arquivo novamente.');
  openDialog(head(t.title)+'<div id="screen"></div>','viewer');
  const target=$('#screen');
@@ -224,10 +206,7 @@ async function view(t){
   function turn(n){
    i=Math.min(files.length-1,Math.max(0,n));
    urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
-   if(t.art===0)target.innerHTML='<div class="storyArt" style="background-image:url(vale.jpg);background-position:'+[82,30,58,95][i]+'% center"></div><p class="story">'+stories[i]+'</p>';
-   else{
-    const img=new Image();img.alt='Página '+(i+1);img.src=URL.createObjectURL(files[i]);urls.push(img.src);target.replaceChildren(img);
-   }
+   const img=new Image();img.alt='Página '+(i+1);img.src=URL.createObjectURL(files[i]);urls.push(img.src);target.replaceChildren(img);
    target.insertAdjacentHTML('beforeend','<div class="row"><button class="secondary" id="prev">Anterior</button><span>'+(i+1)+' / '+files.length+'</span><button class="secondary" id="next">'+(i===files.length-1?'Fechar':'Próxima')+'</button></div>');
    $('#prev').disabled=!i;$('#prev').onclick=()=>turn(i-1);
    $('#next').onclick=()=>i===files.length-1?panel.close():turn(i+1);

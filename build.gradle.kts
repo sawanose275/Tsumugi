@@ -26,7 +26,7 @@ tasks.register<Zip>("sourceBundle") {
             "shared/build.gradle.kts", "shared/src/**", "shared/schemas/**",
             "desktop/build.gradle.kts", "desktop/src/**",
             "server/build.gradle.kts", "server/src/**", "server/Dockerfile", "server/README.md", "server/package-windows.ps1",
-            "web/*.js", "web/*.css", "web/*.html", "web/*.jpg", "web/*.svg", "web/*.txt", "web/README.md", "tools/extensions/**", "worker/*.mjs", "worker/README.md",
+            "web/*.js", "web/*.css", "web/*.html", "web/*.svg", "web/*.txt", "web/README.md", "tools/extensions/**", "worker/*.mjs", "worker/README.md",
             "desktop-android-compat/build.gradle.kts", "desktop-android-compat/src/**",
             "benchmark/build.gradle.kts", "benchmark/src/**")
         exclude("**/*.keystore", "**/*.jks", "**/local.properties")

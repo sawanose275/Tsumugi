@@ -1,6 +1,6 @@
 # Tsumugi Web
 
-Biblioteca pessoal em português para filmes, séries, animes e mangás. A interface funciona sem servidor de aplicação, instalação de dependências ou etapa de compilação. A ilustração de abertura e as seis capas de exemplo foram geradas para esta versão. Os títulos são fictícios. “Além do Vale” inclui uma história curta para experimentar o leitor.
+Biblioteca pessoal em português para filmes, séries, animes e mangás. A interface funciona sem servidor de aplicação, instalação de dependências ou etapa de compilação. A biblioteca começa vazia até você adicionar títulos, importar um backup ou buscar nas fontes configuradas.
 
 ## Publicação no GitHub Pages
 
