@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome Material You themed icon with true transparent weave gaps -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-45">
+        <path
+            android:pathData="M49.1,43.5 L72,43.5 A10.5,10.5 0 0 1 72,64.5 L70.1,64.5 M58.9,64.5 L36,64.5 A10.5,10.5 0 0 1 36,43.5 L37.9,43.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7.2"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="round" />
+    </group>
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <path
+            android:pathData="M49.1,43.5 L72,43.5 A10.5,10.5 0 0 1 72,64.5 L70.1,64.5 M58.9,64.5 L36,64.5 A10.5,10.5 0 0 1 36,43.5 L37.9,43.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7.2"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

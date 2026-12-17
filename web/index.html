@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101312">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; img-src 'self' blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tsumugi • Biblioteca pessoal</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script defer src="server.js"></script>
+<script defer src="sources.js"></script>
+<script defer src="converter.js"></script>
+<script defer src="repositories.js"></script>
+<script defer src="extensions.js"></script>
+<script defer src="native-sources.js"></script>
+<script defer src="native-ui.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#inicio"><img src="icon.svg" alt="">Tsumugi</a>
+<nav aria-label="Principal">
+<a href="#inicio" data-icon="home">Início</a><a href="#biblioteca" data-icon="books">Biblioteca</a><a href="#historico" data-icon="clock">Histórico</a>
+</nav>
+<label class="search" data-icon="search"><input id="query" type="search" aria-label="Buscar títulos" placeholder="Buscar títulos…"><kbd>/</kbd></label>
+<button id="settings" class="circle" aria-label="Configurações" data-icon="settings"></button>
+<button id="add" class="primary" data-icon="plus" aria-label="Adicionar título"><span>Adicionar</span></button>
+</div></header>
+<main class="wrap">
+<section id="hero" aria-label="Destaques"></section>
+<section id="library">
+<div class="row heading"><h2 id="title"></h2><span id="count"></span>
+<button id="sources" class="secondary" data-icon="search">Fontes</button>
+<label class="sort" data-icon="sort"><select id="order" aria-label="Ordenar títulos"><option value="recent">Recentes</option><option value="title">Título A–Z</option><option value="percent">Progresso</option><option value="year">Ano</option></select></label>
+</div>
+<div class="row filters" id="filters"></div>
+<div id="cards"></div>
+</section>
+<footer><span id="note"></span><button id="connect">Tsumugi Server</button><button id="backup" data-icon="upload">Importar backup</button></footer>
+</main>
+<dialog id="panel"></dialog>
+<input hidden id="json" type="file" accept="application/json,.json">
+<div id="toast" role="status" hidden></div>
+</body></html>

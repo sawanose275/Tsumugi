@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+
+    <!-- Legacy fallback icon for Android 7.0-7.1 (API 24-25); API 26+ uses mipmap-anydpi-v26 -->
+    <path
+        android:fillColor="#181C19"
+        android:pathData="M16,2 L56,2 A14,14 0 0 1 70,16 L70,56 A14,14 0 0 1 56,70 L16,70 A14,14 0 0 1 2,56 L2,16 A14,14 0 0 1 16,2 Z" />
+
+    <!-- Loop A (Pearl Ivory, -45°) -->
+    <group
+        android:pivotX="36"
+        android:pivotY="36"
+        android:rotation="-45">
+        <path
+            android:pathData="M31.1,25.5 L54,25.5 A10.5,10.5 0 0 1 54,46.5 L52.1,46.5 M40.9,46.5 L18,46.5 A10.5,10.5 0 0 1 18,25.5 L19.9,25.5"
+            android:strokeColor="#ECEEEB"
+            android:strokeWidth="7.2"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="round" />
+    </group>
+
+    <!-- Loop B (Botanical Sage, +45°) -->
+    <group
+        android:pivotX="36"
+        android:pivotY="36"
+        android:rotation="45">
+        <path
+            android:pathData="M31.1,25.5 L54,25.5 A10.5,10.5 0 0 1 54,46.5 L52.1,46.5 M40.9,46.5 L18,46.5 A10.5,10.5 0 0 1 18,25.5 L19.9,25.5"
+            android:strokeColor="#7EB88A"
+            android:strokeWidth="7.2"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
