@@ -62,6 +62,14 @@ Compatibility varies by provider. Third-party extensions can run code on your de
 
 ## Development
 
+| Directory | Contents |
+| --- | --- |
+| [app](app/src/main) | Android entry point, update checks, manifest and resources |
+| [shared](shared/src) | Compose screens, data models, storage, integrations and unit tests |
+| [benchmark](benchmark/src/main) | Startup and scrolling benchmarks and baseline profile generation |
+| [docs](docs/DEVELOPMENT.md) | Build instructions, module layout and release signing |
+| [GitHub Actions](.github/workflows/android.yml) | Android tests, packaging and releases |
+
 [![Android build](https://github.com/sawanose275/Tsumugi/actions/workflows/android.yml/badge.svg)](https://github.com/sawanose275/Tsumugi/actions/workflows/android.yml)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack_Compose-1E2320?style=flat-square&logo=jetpackcompose&logoColor=91D4A6)

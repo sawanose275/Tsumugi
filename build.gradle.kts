@@ -17,14 +17,15 @@ tasks.register<Zip>("sourceBundle") {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
     from(rootDir) {
-        include("LICENSE", "NOTICE.md", "DISCLAIMER.md", "README.md", ".gitignore",
+        include("LICENSE", "NOTICE.md", "DISCLAIMER.md", "README.md",
             "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradlew", "gradlew.bat",
             "docs/**",
             "gradle/wrapper/*", "gradle/gradle-daemon-jvm.properties",
-            "app/build.gradle.kts", "app/proguard-rules.pro", "app/src/**", "app/schemas/**",
+            "app/build.gradle.kts", "app/proguard-rules.pro", "app/src/**",
             "shared/build.gradle.kts", "shared/src/**", "shared/schemas/**",
             ".github/workflows/android.yml",
             "benchmark/build.gradle.kts", "benchmark/src/**")
-        exclude("**/*.keystore", "**/*.jks", "**/local.properties")
+        exclude("**/*.keystore", "**/*.jks", "**/*.p12", "**/*.pem",
+            "**/keystore.properties", "**/local.properties", "**/*.bak", "**/*.log", "**/*.tmp")
     }
 }
