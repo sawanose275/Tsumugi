@@ -895,7 +895,7 @@ fun GroupedRow(
                     text = title,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
                     style = TsumugiType.bodyMedium,
-                    color = if (destructive) palette.destructive else if (muted) palette.labelSecondary else palette.label
+                    color = if (destructive) palette.destructive else if (muted) palette.completed else palette.label
                 )
                 if (!value.isNullOrBlank()) {
                     Text(value, modifier = Modifier.align(Alignment.CenterVertically),
@@ -1130,14 +1130,14 @@ fun ContinueTile(
                     .padding(8.dp)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(Color(0x88000000))
+                    .background(palette.badgeBg)
                     .clickable { onDismiss() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = "Remover",
-                    tint = Color.White,
+                    tint = palette.onMedia,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -1147,7 +1147,7 @@ fun ContinueTile(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(3.5.dp)
-                    .background(Color(0x33FFFFFF))
+                    .background(palette.onMedia.copy(.2f))
             ) {
                 Box(
                     modifier = Modifier

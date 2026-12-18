@@ -50,8 +50,6 @@ import com.tsumugi.app.ui.theme.TsumugiSpacing
 import com.tsumugi.app.ui.theme.tsumugiPressScale
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.shadow
-import com.tsumugi.app.platform.LocalAppContext
-import com.tsumugi.app.platform.platformSampleBackdropColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -238,11 +236,7 @@ fun NowScreen(
     var editing by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ActiveQueueEntry?>(null) }
     val scope = rememberCoroutineScope()
-    val accent = artworkColor(
-        url = visible.firstOrNull()?.let { CoverFiles.display(it.mediaId, it.coverUrl) },
-        initialColor = tabState.lastAccentColor,
-        onResolved = { tabState.lastAccentColor = it }
-    )
+    val accent = palette.accent
     val listState = rememberRestorableLazyListState(tabState.listAnchor)
     val todayLabel = remember(s.code) {
         val locale = java.util.Locale.getDefault()
@@ -456,37 +450,6 @@ fun NowScreen(
             }
         }
     }
-}
-
-private val artworkColorCache = java.util.concurrent.ConcurrentHashMap<String, Color>()
-
-@Composable
-private fun artworkColor(
-    url: String?,
-    initialColor: Color? = null,
-    onResolved: ((Color) -> Unit)? = null
-): Color {
-    val context = LocalAppContext.current
-    val fallback = LocalTsumugiPalette.current.accent
-    val cached = url?.let { artworkColorCache[it] }
-    return produceState(cached ?: initialColor ?: fallback, url, fallback) {
-        if (url.isNullOrBlank()) {
-            value = fallback
-            return@produceState
-        }
-        artworkColorCache[url]?.let {
-            value = it
-            onResolved?.invoke(it)
-            return@produceState
-        }
-        val resolved = withContext(Dispatchers.Default) {
-            platformSampleBackdropColor(context, url)?.let { Color(it.toInt()) }
-        } ?: return@produceState
-        if (artworkColorCache.size > 64) artworkColorCache.clear()
-        artworkColorCache[url] = resolved
-        value = resolved
-        onResolved?.invoke(resolved)
-    }.value
 }
 
 @Composable
@@ -955,7 +918,7 @@ private fun MediaShelf(
 private fun MangaVolume(entry: ActiveQueueEntry, width: Dp, height: Dp, index: Int) {
     val palette = LocalTsumugiPalette.current
     val image = CoverFiles.display(entry.mediaId, entry.coverUrl)
-    val tone = artworkColor(image)
+    val tone = palette.accent
     val angle = 30f + (index % 3) * 2f
     val hinge = width * 0.17f
     val depth = width * 0.32f
@@ -974,9 +937,9 @@ private fun MangaVolume(entry: ActiveQueueEntry, width: Dp, height: Dp, index: I
                 AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
-                Color(0xF0000000), androidx.compose.ui.graphics.lerp(tone, Color.Black, 0.66f).copy(alpha = 0.86f), Color(0xDE000000)
+                palette.scrimStrong.copy(.94f), androidx.compose.ui.graphics.lerp(tone, palette.scrimStrong, 0.66f).copy(alpha = 0.86f), palette.scrimStrong
             ))))
-            Text(entry.title.uppercase(), style = TsumugiType.subheadMedium, color = Color.White,
+            Text(entry.title.uppercase(), style = TsumugiType.subheadMedium, color = palette.onMedia,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { }.graphicsLayer { rotationZ = 90f }
                     .requiredWidth(height * 0.82f), textAlign = TextAlign.Center)
@@ -997,7 +960,7 @@ private fun MangaVolume(entry: ActiveQueueEntry, width: Dp, height: Dp, index: I
             }
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(8.dp)
                 .background(Brush.horizontalGradient(listOf(
-                    Color(0x55FFFFFF), Color(0x44000000), Color.Transparent
+                    palette.onMedia.copy(.33f), palette.scrimSoft, Color.Transparent
                 ))))
         }
     }
@@ -1018,8 +981,8 @@ private fun VideoArtwork(entry: ActiveQueueEntry, scene: java.io.File?, tick: Lo
         } else {
             Icon(mediaTypeIcon(entry.mediaType), null, tint = palette.labelTertiary)
         }
-        Icon(Icons.Outlined.PlayArrow, null, tint = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x66000000)).padding(6.dp).size(22.dp))
+        Icon(Icons.Outlined.PlayArrow, null, tint = palette.onMedia,
+                modifier = Modifier.clip(CircleShape).background(palette.badgeBg).padding(6.dp).size(22.dp))
     }
 }
 

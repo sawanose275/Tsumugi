@@ -8,7 +8,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
@@ -28,11 +27,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import coil3.SingletonImageLoader
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.tsumugi.app.TsumugiContainer
 import com.tsumugi.app.data.model.MangaOrientation
 import com.tsumugi.app.ui.screens.AndroidVideoPlayerScreen
@@ -194,36 +188,6 @@ actual fun platformWriteOutputStream(context: Context, uriOrPath: String): Outpu
         File(uriOrPath).apply { parentFile?.mkdirs() }.outputStream()
     }
 }.getOrNull()
-
-actual suspend fun platformSampleBackdropColor(context: Context, imageUrl: String): Long? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            val req = ImageRequest.Builder(context)
-                .data(imageUrl)
-                .size(64, 64)
-                .allowHardware(false)
-                .memoryCachePolicy(CachePolicy.DISABLED)
-                .build()
-            val res = SingletonImageLoader.get(context).execute(req) as? SuccessResult ?: return@runCatching null
-            val bmp = res.image.toBitmap()
-            var rSum = 0L; var gSum = 0L; var bSum = 0L; var count = 0L
-            for (y in 0 until bmp.height step 2) {
-                for (x in 0 until bmp.width step 2) {
-                    val p = bmp.getPixel(x, y)
-                    val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
-                    if (r + g + b in 45..690) {
-                        rSum += r; gSum += g; bSum += b; count++
-                    }
-                }
-            }
-            if (count == 0L) null else {
-                val r = (rSum / count).toInt()
-                val g = (gSum / count).toInt()
-                val b = (bSum / count).toInt()
-                (0xFF000000L or (r.toLong() shl 16) or (g.toLong() shl 8) or b.toLong())
-            }
-        }.getOrNull()
-    }
 
 actual fun platformClearImageCache(context: Context) {
     runCatching {

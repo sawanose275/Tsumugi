@@ -224,7 +224,6 @@ fun SettingsScreen(
                     value = "Tsumugi ${info.version}", showChevron = true, onClick = onOpenAbout)
             }
         }
-        item(key = "app-updates") { LocalAppUpdates.current?.invoke() }
 
         // Sources & Extensions
         item {
@@ -319,6 +318,18 @@ fun SettingsScreen(
                                 },
                                 colors = switchColors
                             )
+                        }
+                    )
+                    GroupedDivider()
+                    GroupedRow(
+                        title = "Kitsu",
+                        subtitle = if (s.code == "pt") "Sugestões por gênero e tendências de mangás e animes"
+                            else "Genre suggestions and trending manga and anime",
+                        trailing = {
+                            Switch(checked = settings.discoverKitsu, onCheckedChange = { enabled ->
+                                container.settingsStore.update { it.copy(discoverKitsu = enabled) }
+                                container.catalogRepo.clearShelfCache()
+                            }, colors = switchColors)
                         }
                     )
                     GroupedDivider()
@@ -800,7 +811,7 @@ private fun HydeThemeMiniCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val preview = tsumugiPaletteFor(preset = preset, dark = isDark)
+    val preview = tsumugiPaletteFor(preset, isDark, amoled = LocalTsumugiPalette.current.isAmoled)
     val cardShape = RoundedCornerShape(18.dp)
     val innerShape = RoundedCornerShape(10.dp)
 

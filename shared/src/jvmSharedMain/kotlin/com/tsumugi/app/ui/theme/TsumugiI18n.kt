@@ -533,6 +533,13 @@ class TsumugiStrings(init: TsumugiStrings.() -> Unit) {
 
     fun translateGenre(raw: String): String = when (raw) {
         "Action" -> shelfAction
+        "Animation" -> when (code) {
+            "pt" -> "Animação"
+            "es" -> "Animación"
+            "ja" -> "アニメーション"
+            "zh" -> "动画"
+            else -> raw
+        }
         "Adventure" -> when (code) {
             "pt" -> "Aventura"; "es" -> "Aventura"; "fr" -> "Aventure"; "de" -> "Abenteuer"; "ja" -> "冒険"; "zh" -> "冒险"; else -> "Adventure"
         }
@@ -569,6 +576,7 @@ class TsumugiStrings(init: TsumugiStrings.() -> Unit) {
         ThemeMode.SYSTEM -> themeSystem
         ThemeMode.DARK -> themeDark
         ThemeMode.LIGHT -> themeLight
+        ThemeMode.AMOLED -> "AMOLED"
     }
 
     fun label(s: LibraryStatus): String = when (s) {

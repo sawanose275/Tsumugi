@@ -38,7 +38,7 @@ Tsumugi remembers the page you were reading and the moment you paused a video. O
 2. Import a local manga, browse **Explore** or add a source you trust under **Extensions**.
 3. Save a title to your library. Its reading or playback progress will appear on **Home**.
 
-**Updates** · In **Settings**, check GitHub manually, enable checks on startup or opt into background notifications. Background checks run roughly every six hours when Android allows. You can review release notes, postpone an update or skip just that version. Downloads and installation require your confirmation.
+**Updates** · In **Settings → About**, check GitHub manually, enable checks on startup or opt into background notifications. Background checks run roughly every six hours when Android allows. You can review release notes, postpone an update or skip just that version. Downloads and installation require your confirmation.
 
 <details>
 <summary><strong>Moving from an early development build?</strong></summary>

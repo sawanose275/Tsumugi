@@ -792,9 +792,12 @@ class ExternalRepoEngine(
         target
     }
 
+    // A repository refresh can replace the APK while the app remains open.
+    private val RepoExtensionItem.runtimeKey get() = "$apkKey@$version"
+
     private suspend fun loadRawInstances(item: RepoExtensionItem): List<Any> {
-        val cacheKey = item.apkKey
-        val lock = loadLocks.getOrPut(cacheKey) { Mutex() }
+        val cacheKey = item.runtimeKey
+        val lock = loadLocks.getOrPut(item.apkKey) { Mutex() }
         return lock.withLock {
         if (item.isAnime) {
             loadedAnimeSources[cacheKey]?.let { if (it.isNotEmpty()) return@withLock it }
@@ -841,14 +844,14 @@ class ExternalRepoEngine(
     }
 
     suspend fun loadAnimeSources(item: RepoExtensionItem): List<AnimeSource> {
-        loadedAnimeSources[item.apkKey]?.let { if (it.isNotEmpty()) return it }
+        loadedAnimeSources[item.runtimeKey]?.let { if (it.isNotEmpty()) return it }
         return withContext(Dispatchers.IO) {
             loadRawInstances(item).filterIsInstance<AnimeSource>()
         }
     }
 
     suspend fun loadMangaSources(item: RepoExtensionItem): List<Source> {
-        loadedMangaSources[item.apkKey]?.let { if (it.isNotEmpty()) return it }
+        loadedMangaSources[item.runtimeKey]?.let { if (it.isNotEmpty()) return it }
         return withContext(Dispatchers.IO) {
             loadRawInstances(item).filterIsInstance<Source>()
         }
@@ -924,7 +927,7 @@ class ExternalRepoEngine(
         if (extKey != null) {
             val ext = findByKey(extKey)
             if (ext != null && !ext.isAnime) {
-                val loaded = loadedMangaSources[ext.apkKey] ?: if (Looper.myLooper() != Looper.getMainLooper()) {
+                val loaded = loadedMangaSources[ext.runtimeKey] ?: if (Looper.myLooper() != Looper.getMainLooper()) {
                     runCatching { runBlocking { loadMangaSources(ext) } }.getOrNull()
                 } else null
                 val httpSrc = loaded?.let { pickMangaSource(ext, it) as? HttpSource }

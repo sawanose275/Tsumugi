@@ -9,18 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.tsumugi.app.ui.screens.LocalAppUpdates
 import com.tsumugi.app.ui.screens.LocalAboutInfo
 import com.tsumugi.app.ui.screens.AboutInfo
 import kotlinx.coroutines.CancellationException
@@ -119,51 +114,30 @@ internal fun AppUpdates(content: @Composable () -> Unit) {
         val elapsed = System.currentTimeMillis() - store.getLong("checked", 0L)
         if (automatic && elapsed !in 0L until 21600000L) checkNow(false)
     }
-    val updateRow: @Composable () -> Unit = {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Atualizações do Tsumugi", style = MaterialTheme.typography.titleMedium)
-                Text("Versão instalada: " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Verificar ao abrir o app", Modifier.weight(1f))
-                    Switch(checked = automatic, onCheckedChange = {
-                        automatic = it
-                        store.edit().putBoolean("automatic", it).apply()
-                        if (!it) setBackground(false) else checkNow(false)
-                    })
-                }
-                if (automatic) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Avisar também em segundo plano", Modifier.weight(1f))
-                        Switch(checked = background, onCheckedChange = { enabled ->
-                            when {
-                                !enabled -> setBackground(false)
-                                context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() ->
-                                    setBackground(true)
-                                Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else -> status = "Ative as notificações do Tsumugi nas configurações do Android."
-                            }
-                        })
-                    }
-                    Text("Consulta o GitHub a cada 6 horas, quando possível. Você decide quando baixar e instalar.",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = !busy, onClick = { checkNow(true) }) {
-                    Text(if (busy) "Verificando…" else "Verificar agora")
-                }
-            }
-        }
-    }
     val about = AboutInfo(
         version = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE,
         debug = BuildConfig.DEBUG, projectUrl = "https://github.com/$REPO",
         checking = busy, status = status, checkNow = { checkNow(true) },
+        automatic = automatic, background = background,
+        setAutomatic = { enabled ->
+            automatic = enabled
+            store.edit().putBoolean("automatic", enabled).apply()
+            if (enabled) checkNow(false) else setBackground(false)
+        },
+        setBackground = { enabled ->
+            when {
+                !enabled -> setBackground(false)
+                context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() ->
+                    setBackground(true)
+                Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> status = "Ative as notificações do Tsumugi nas configurações do Android."
+            }
+        },
         logo = {
             Icon(painterResource(R.drawable.ic_launcher_monochrome), "Tsumugi", Modifier.size(144.dp))
         }
     )
-    CompositionLocalProvider(LocalAppUpdates provides updateRow, LocalAboutInfo provides about) { content() }
+    CompositionLocalProvider(LocalAboutInfo provides about) { content() }
     if (pending > 0) {
         AlertDialog(
             onDismissRequest = { pending = 0 },

@@ -195,11 +195,12 @@ fun AndroidVideoPlayerScreen(
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
     val scope = rememberCoroutineScope()
+    val palette = LocalTsumugiPalette.current
     val session = container.videoSession
 
     if (session == null) {
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF050506)),
+            modifier = Modifier.fillMaxSize().background(palette.bg),
             contentAlignment = Alignment.Center
         ) {
             QuietEmptyState(
@@ -870,10 +871,10 @@ fun AndroidVideoPlayerScreen(
                     Text(
                         s.loadingStreams,
                         style = TsumugiType.caption,
-                        color = Color(0xFFECEEEB),
+                        color = palette.onMedia,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color(0xCC111211))
+                            .background(palette.scrimStrong)
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -905,7 +906,7 @@ fun AndroidVideoPlayerScreen(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(LocalTsumugiPalette.current.accentOnDark)
+                        .background(palette.accent)
                         .clickable { switchEpisode(ep) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -914,13 +915,13 @@ fun AndroidVideoPlayerScreen(
                     Icon(
                         imageVector = Icons.Outlined.SkipNext,
                         contentDescription = null,
-                        tint = Color(0xFF111211),
+                        tint = palette.accentText,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "${s.playerNextEpisode} · T${ep.season}·E${ep.episode.toString().padStart(2, '0')}",
                         style = TsumugiType.subheadMedium,
-                        color = Color(0xFF111211)
+                        color = palette.accentText
                     )
                 }
             }
@@ -934,8 +935,8 @@ fun AndroidVideoPlayerScreen(
                     .statusBarsPadding()
                     .padding(top = 56.dp)
                     .clip(CircleShape)
-                    .background(Color(0xCC0D0D0E))
-                    .border(1.dp, Color(0x24FFFFFF), CircleShape)
+                    .background(palette.scrimStrong)
+                    .border(1.dp, palette.onMedia.copy(.14f), CircleShape)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -943,7 +944,7 @@ fun AndroidVideoPlayerScreen(
                 Icon(
                     imageVector = if (gestureHudIsBrightness) Icons.Outlined.Brightness6 else Icons.AutoMirrored.Outlined.VolumeUp,
                     contentDescription = null,
-                    tint = Color(0xFFF4F4F5),
+                    tint = palette.onMedia,
                     modifier = Modifier.size(18.dp)
                 )
                 Box(
@@ -951,16 +952,16 @@ fun AndroidVideoPlayerScreen(
                         .width(88.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(Color(0x33FFFFFF))
+                        .background(palette.onMedia.copy(.2f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(gestureHudFraction)
                             .fillMaxHeight()
-                            .background(Color(0xFFF4F4F5))
+                            .background(palette.onMedia)
                     )
                 }
-                Text(gestureHudLabel!!, style = TsumugiType.caption, color = Color(0xFFF4F4F5))
+                Text(gestureHudLabel!!, style = TsumugiType.caption, color = palette.onMedia)
             }
         }
 
@@ -977,11 +978,11 @@ fun AndroidVideoPlayerScreen(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color(0xCC0D0D0E))
-                    .border(1.dp, Color(0x24FFFFFF), CircleShape)
+                    .background(palette.scrimStrong)
+                    .border(1.dp, palette.onMedia.copy(.14f), CircleShape)
                     .padding(horizontal = 16.dp, vertical = 7.dp)
             ) {
-                Text(toastBadge.orEmpty(), style = TsumugiType.subheadMedium, color = Color(0xFFF4F4F5))
+                Text(toastBadge.orEmpty(), style = TsumugiType.subheadMedium, color = palette.onMedia)
             }
         }
 
@@ -992,8 +993,8 @@ fun AndroidVideoPlayerScreen(
                     .align(Alignment.CenterStart)
                     .padding(start = 24.dp)
                     .clip(CircleShape)
-                    .background(Color(0xD80D0D0E))
-                    .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                    .background(palette.scrimStrong)
+                    .border(1.dp, palette.onMedia.copy(.16f), CircleShape)
                     .clickable {
                         isLocked = false
                         hudVisible = true
@@ -1002,8 +1003,8 @@ fun AndroidVideoPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Outlined.LockOpen, "Desbloquear", tint = Color(0xFFF4F4F5), modifier = Modifier.size(18.dp))
-                Text(s.playerUnlock, style = TsumugiType.subheadMedium, color = Color(0xFFF4F4F5))
+                Icon(Icons.Outlined.LockOpen, "Desbloquear", tint = palette.onMedia, modifier = Modifier.size(18.dp))
+                Text(s.playerUnlock, style = TsumugiType.subheadMedium, color = palette.onMedia)
             }
         }
 
@@ -1014,17 +1015,17 @@ fun AndroidVideoPlayerScreen(
                     .align(Alignment.Center)
                     .padding(24.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xEB141416))
-                    .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(16.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(16.dp))
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(s.playError, style = TsumugiType.headline, color = Color(0xFFF4F4F5))
+                Text(s.playError, style = TsumugiType.headline, color = palette.label)
                 Text(
                     text = errorText!!,
                     style = TsumugiType.caption,
-                    color = Color(0xFFA1A1AA),
+                    color = palette.labelSecondary,
                     textAlign = TextAlign.Center
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1088,7 +1089,7 @@ fun AndroidVideoPlayerScreen(
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .background(
-                            Brush.verticalGradient(listOf(Color(0xDD000000), Color.Transparent))
+                            Brush.verticalGradient(listOf(palette.scrimStrong, Color.Transparent))
                         )
                         .statusBarsPadding().displayCutoutPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1104,7 +1105,7 @@ fun AndroidVideoPlayerScreen(
                         Text(
                             text = currentEpisodeLabel ?: session.title,
                             style = TsumugiType.headline,
-                            color = Color(0xFFF4F4F5),
+                            color = palette.onMedia,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1119,12 +1120,12 @@ fun AndroidVideoPlayerScreen(
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
-                            containerColor = Color(0xFF1C1D21)
+                            containerColor = palette.surfaceElevated
                         ) {
                             @Composable fun option(icon: ImageVector, title: String, action: () -> Unit) {
                                 DropdownMenuItem(
-                                    text = { Text(title, color = Color.White, style = TsumugiType.subheadMedium) },
-                                    leadingIcon = { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)) },
+                                    text = { Text(title, color = palette.label, style = TsumugiType.subheadMedium) },
+                                    leadingIcon = { Icon(icon, null, tint = palette.label, modifier = Modifier.size(20.dp)) },
                                     onClick = { menuOpen = false; action() }
                                 )
                             }
@@ -1171,22 +1172,22 @@ fun AndroidVideoPlayerScreen(
                         modifier = Modifier
                             .size(50.dp)
                             .clip(CircleShape)
-                            .background(Color(0x700D0D0E))
-                            .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                            .background(palette.badgeBg)
+                            .border(1.dp, palette.onMedia.copy(.16f), CircleShape)
                             .clickable {
                                 exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
                                 flashToast("« 10s")
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Replay10, "-10s", tint = Color(0xFFF4F4F5), modifier = Modifier.size(26.dp))
+                        Icon(Icons.Outlined.Replay10, "-10s", tint = palette.onMedia, modifier = Modifier.size(26.dp))
                     }
 
                     Box(
                         modifier = Modifier
                             .size(66.dp)
                             .clip(CircleShape)
-                            .background(LocalTsumugiPalette.current.accentOnDark)
+                            .background(palette.accent)
                             .clickable {
                                 if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                             },
@@ -1195,7 +1196,7 @@ fun AndroidVideoPlayerScreen(
                         Icon(
                             imageVector = if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                             contentDescription = "Play/Pause",
-                            tint = Color(0xFF111211),
+                            tint = palette.accentText,
                             modifier = Modifier.size(34.dp)
                         )
                     }
@@ -1204,28 +1205,28 @@ fun AndroidVideoPlayerScreen(
                         modifier = Modifier
                             .size(50.dp)
                             .clip(CircleShape)
-                            .background(Color(0x700D0D0E))
-                            .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                            .background(palette.badgeBg)
+                            .border(1.dp, palette.onMedia.copy(.16f), CircleShape)
                             .clickable {
                                 exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
                                 flashToast("10s »")
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Forward10, "+10s", tint = Color(0xFFF4F4F5), modifier = Modifier.size(26.dp))
+                        Icon(Icons.Outlined.Forward10, "+10s", tint = palette.onMedia, modifier = Modifier.size(26.dp))
                     }
                 }
 
                 // One transport line, with the remaining controls in the overflow menu.
                 Row(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB8000000))))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, palette.scrimStrong)))
                         .navigationBarsPadding().displayCutoutPadding()
                         .padding(horizontal = 18.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(formatClock(currentMs), style = TsumugiType.caption, color = Color.White, maxLines = 1)
+                    Text(formatClock(currentMs), style = TsumugiType.caption, color = palette.onMedia, maxLines = 1)
                     // Seekbar with subtle buffered track
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (durationMs > 0L) {
@@ -1236,13 +1237,13 @@ fun AndroidVideoPlayerScreen(
                                     .padding(horizontal = 8.dp)
                                     .height(3.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0x22FFFFFF))
+                                    .background(palette.onMedia.copy(.13f))
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(bufFrac)
                                         .fillMaxHeight()
-                                        .background(Color(0x48FFFFFF))
+                                        .background(palette.onMedia.copy(.28f))
                                 )
                             }
                         }
@@ -1274,7 +1275,7 @@ fun AndroidVideoPlayerScreen(
                     Text(
                         text = if (showRemaining && durationMs > 0L) "-" + formatClock((durationMs - currentMs).coerceAtLeast(0L))
                             else formatClock(durationMs),
-                        style = TsumugiType.caption, color = Color.White, maxLines = 1,
+                        style = TsumugiType.caption, color = palette.onMedia, maxLines = 1,
                         modifier = Modifier.clickable { showRemaining = !showRemaining }.padding(vertical = 12.dp)
                     )
                     if (nextEpisode != null && session.fetchStreamsForEpisode != null) {
@@ -1512,16 +1513,17 @@ private fun PlayerIconCircle(
     contentDescription: String,
     onClick: () -> Unit
 ) {
+    val palette = LocalTsumugiPalette.current
     Box(
         modifier = Modifier
             .size(38.dp)
             .clip(CircleShape)
-            .background(Color(0x550D0D0E))
-            .border(0.5.dp, Color(0x26FFFFFF), CircleShape)
+            .background(palette.badgeBg)
+            .border(0.5.dp, palette.onMedia.copy(.15f), CircleShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, tint = Color(0xFFF4F4F5), modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription, tint = palette.onMedia, modifier = Modifier.size(19.dp))
     }
 }
 
@@ -1532,11 +1534,12 @@ private fun PlayerActionPill(
     highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
+    val palette = LocalTsumugiPalette.current
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (highlighted) LocalTsumugiPalette.current.accent else Color(0x781B1E1B))
-            .border(1.dp, if (highlighted) LocalTsumugiPalette.current.accent else Color(0x24FFFFFF), CircleShape)
+            .background(if (highlighted) LocalTsumugiPalette.current.accent else palette.badgeBg)
+            .border(1.dp, if (highlighted) LocalTsumugiPalette.current.accent else palette.onMedia.copy(.14f), CircleShape)
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1545,13 +1548,13 @@ private fun PlayerActionPill(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (highlighted) LocalTsumugiPalette.current.accentText else Color(0xFFECEEEB),
+            tint = if (highlighted) LocalTsumugiPalette.current.accentText else palette.onMedia,
             modifier = Modifier.size(16.dp)
         )
         Text(
             text = label,
             style = TsumugiType.caption,
-            color = if (highlighted) LocalTsumugiPalette.current.accentText else Color(0xFFECEEEB)
+            color = if (highlighted) LocalTsumugiPalette.current.accentText else palette.onMedia
         )
     }
 }

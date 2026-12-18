@@ -1002,22 +1002,40 @@ class CatalogRepository(private val http: OkHttpClient) {
         items
     }
 
-    /**
-     * Fetches "Similar / Related" recommendations for DetailsScreen:
-     * - Manga / Anime -> AniList community recommendations
-     * - Movie / Series -> Cinemeta genre-matched titles excluding current item
-     */
+    private suspend fun malSuggestions(kind: String, mediaId: String, title: String, knownId: String?): List<CatalogItem> {
+        val manga = kind == "manga"
+        val id = knownId?.toIntOrNull()?.takeIf { it > 0 }
+            ?: mediaId.removePrefix("mal-$kind-").toIntOrNull()?.takeIf { mediaId.startsWith("mal-$kind-") }
+            ?: searchMal(title, manga).firstOrNull { candidate ->
+                (candidate.alternateTitles + candidate.title).any { it.equals(title.trim(), true) }
+            }?.malId?.toIntOrNull() ?: return emptyList()
+        val rows = getJikanJson("https://api.jikan.moe/v4/$kind/$id/recommendations")["data"] as? JsonArray
+        return rows.orEmpty().mapNotNull { row ->
+            val entry = row.jsonObject["entry"] as? JsonObject ?: return@mapNotNull null
+            parseJikanMedia(entry, manga)
+        }
+    }
+
     suspend fun fetchRelatedTitles(
         type: MediaType,
         subtype: VideoSubtype?,
         mediaId: String,
         title: String,
-        genres: List<String> = emptyList()
+        genres: List<String> = emptyList(),
+        provider: String,
+        knownMalId: String?
     ): List<CatalogItem> = withContext(Dispatchers.IO) {
         if (title.isBlank() || title == "Sem título") return@withContext emptyList()
         val selfRoot = normalizeFranchiseKey(title)
-        val raw = runCatching {
+        val raw = run {
             when {
+                provider == "MyAnimeList" -> malSuggestions(
+                    if (type == MediaType.MANGA) "manga" else "anime", mediaId, title, knownMalId
+                )
+                provider == "Kitsu" -> fetchKitsuFeed(
+                    if (type == MediaType.MANGA) "manga" else "anime", mode = "popular",
+                    category = kitsuCategory(genres)
+                ).items
                 type == MediaType.MANGA || subtype == VideoSubtype.ANIME -> {
                     val kind = if (type == MediaType.MANGA) "MANGA" else "ANIME"
                     val alId = Regex("^al-(?:anime|manga)-(\\d+)$")
@@ -1028,14 +1046,15 @@ class CatalogRepository(private val http: OkHttpClient) {
                 else -> {
                     val kind = if (subtype == VideoSubtype.SERIES) "series" else "movie"
                     val validGenres = if (kind == "series") SERIES_GENRES else MOVIE_GENRES
-                    val pickGenre = genres.firstOrNull { it in validGenres } ?: return@runCatching emptyList<CatalogItem>()
+                    val pickGenre = genres.firstOrNull { it in validGenres } ?: return@run emptyList<CatalogItem>()
                     fetchCinemetaCatalog(kind = kind, catalogId = "top", genre = pickGenre, limit = 24)
                 }
             }
-        }.getOrDefault(emptyList())
+        }
 
         val filtered = dedupeFranchises(raw).filter { item ->
-            item.id != mediaId && normalizeFranchiseKey(item.title) != selfRoot
+            item.id != mediaId && normalizeFranchiseKey(item.title) != selfRoot &&
+                (knownMalId == null || knownMalId != item.malId) && allowed(item)
         }.take(12)
         remember(filtered)
         filtered
@@ -1181,13 +1200,15 @@ class CatalogRepository(private val http: OkHttpClient) {
         mode: String = "trending",
         page: Int = 1,
         limit: Int = 20,
-        subtypeFilter: String? = null
+        subtypeFilter: String? = null,
+        category: String? = null
     ): BrowsePageResult = withContext(Dispatchers.IO) {
         val isManga = mediaKind.equals("manga", ignoreCase = true)
         val kind = if (isManga) "manga" else "anime"
         val safeLimit = limit.coerceIn(5, 20)
         val offset = ((page - 1) * safeLimit).coerceAtLeast(0)
-        val filterParam = subtypeFilter?.takeIf { it.isNotBlank() }?.let { "filter[subtype]=$it&" }.orEmpty()
+        val filterParam = subtypeFilter?.takeIf { it.isNotBlank() }?.let { "filter[subtype]=$it&" }.orEmpty() +
+            category?.let { "filter[categories]=$it&" }.orEmpty()
         val url = when {
             filterParam.isEmpty() && mode == "trending" && page == 1 -> "https://kitsu.io/api/edge/trending/$kind?limit=$safeLimit"
             mode == "top" -> "https://kitsu.io/api/edge/$kind?${filterParam}sort=-averageRating&page[limit]=$safeLimit&page[offset]=$offset"
@@ -1660,6 +1681,7 @@ class CatalogRepository(private val http: OkHttpClient) {
         append("|c=${settings.discoverCinemeta}")
         append("|a=${settings.discoverAniList}")
         append("|m=${settings.discoverMal}")
+        append("|k=${settings.discoverKitsu}")
         append("|historyPresent=${history.isNotEmpty()}")
         append("|r=${settings.discoverRecommended}")
         append("|s=${settings.discoverStremioCatalogs}")
@@ -1987,7 +2009,7 @@ class CatalogRepository(private val http: OkHttpClient) {
                     }
 
                     // Slot 6: Kitsu Trending Anime (fast zero-key reference catalog)
-                    add(launch {
+                    if (settings.discoverKitsu) add(launch {
                         withTimeoutOrNull(6_500) {
                             runCatching {
                                 val res = fetchKitsuFeed("anime", "trending", page = 1, limit = 20)
@@ -2075,7 +2097,7 @@ class CatalogRepository(private val http: OkHttpClient) {
                     }
 
                     // Slot 5: Kitsu Trending Manga (fast zero-key reference catalog)
-                    add(launch {
+                    if (settings.discoverKitsu) add(launch {
                         withTimeoutOrNull(6_500) {
                             runCatching {
                                 val res = fetchKitsuFeed("manga", "trending", page = 1, limit = 20)

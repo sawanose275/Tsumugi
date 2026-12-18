@@ -3,8 +3,7 @@ package com.tsumugi.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
@@ -35,14 +34,21 @@ internal fun RecommendationsSheet(
     results: List<CatalogItem>,
     onRetry: () -> Unit,
     onClose: () -> Unit,
-    open: (MediaType, String) -> Unit
+    open: (MediaType, String) -> Unit,
+    catalogs: List<String>,
+    active: String,
+    select: (String) -> Unit,
+    failed: Boolean,
+    malLink: String?
 ) {
     val s = LocalTsumugiStrings.current
     val p = LocalTsumugiPalette.current
     val library by remember(c) { c.database.libraryDao().observeAll() }.collectAsState(initial = emptyList())
     val known = remember(library) { library.map { it.id }.toSet() }
     var hide by remember { mutableStateOf(false) }
-    val visible = results.filter { c.catalogRepo.allowed(it) && (!hide || it.id !in known) }
+    val savedNames = remember(library) { library.map { it.type to folded(it.title) }.toSet() }
+    fun saved(item: CatalogItem) = item.id in known || (item.type to folded(item.title)) in savedNames
+    val visible = results.filter { c.catalogRepo.allowed(it) && (!hide || !saved(it)) }
 
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -51,19 +57,23 @@ internal fun RecommendationsSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(108.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
             contentPadding = PaddingValues(horizontal = TsumugiSpacing.sheet, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TsumugiSheetHeader(
                         title = "${s.similarTitles} · $title",
                         actionLabel = if (!loading) s.refresh else null,
                         onAction = onRetry
                     )
+                    CatalogTabs(catalogs, active, select)
                     Text(provider, style = TsumugiType.caption, color = p.labelSecondary)
+                    if (failed && malLink != null) OpenMal(malLink)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TsumugiFilterPill(
                             label = s.excludeLibrary,
@@ -81,35 +91,34 @@ internal fun RecommendationsSheet(
                     } else if (visible.isEmpty()) {
                         QuietEmptyState(
                             icon = Icons.Outlined.Explore,
-                            title = if (results.isEmpty()) s.noResults else s.allSaved,
+                            title = if (failed) s.loadError else if (results.isEmpty()) s.noResults else s.allSaved,
                             message = provider
                         )
                     }
                 }
             }
             items(visible, key = { it.id }) { item ->
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(TsumugiRadius.md))
-                        .background(p.bg)
                         .clickable { onClose(); open(item.type, item.id) }
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     AsyncImage(
                         model = CoverFiles.display(item.id, item.coverUrl),
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(54.dp, 78.dp)
+                            .fillMaxWidth().aspectRatio(0.7f)
                             .clip(RoundedCornerShape(TsumugiRadius.sm))
                             .background(p.surfaceElevated)
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = item.title,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                             style = TsumugiType.bodyMedium,
                             color = p.label,
                             maxLines = 2,
@@ -118,7 +127,7 @@ internal fun RecommendationsSheet(
                         val meta = listOfNotNull(
                             item.year,
                             item.genres.take(2).joinToString(" · ").ifBlank { null },
-                            if (item.id in known) s.saved else null
+                            if (saved(item)) s.saved else null
                         ).joinToString(" · ")
                         if (meta.isNotBlank()) {
                             Text(

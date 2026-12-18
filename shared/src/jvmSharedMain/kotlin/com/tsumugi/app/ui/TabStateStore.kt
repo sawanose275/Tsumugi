@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.Color
 import com.tsumugi.app.data.model.CatalogShelf
 import com.tsumugi.app.data.model.MediaTabs
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -113,7 +112,6 @@ class NowTabState {
     val listAnchor = ScrollAnchor()
     var booksShelfOffset by mutableFloatStateOf(0f)
     var videosShelfOffset by mutableFloatStateOf(0f)
-    var lastAccentColor by mutableStateOf<Color?>(null)
 }
 
 class LibraryTabState {

@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -36,6 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CoverViewer(id: String, title: String, original: String?, close: () -> Unit) {
     val s = com.tsumugi.app.ui.theme.LocalTsumugiStrings.current
+    val palette = com.tsumugi.app.ui.theme.LocalTsumugiPalette.current
     val ctx = LocalAppContext.current
     val scope = rememberCoroutineScope()
     val custom = CoverFiles.custom(id)
@@ -64,13 +64,13 @@ internal fun CoverViewer(id: String, title: String, original: String?, close: ()
     }
     val saveWithPermission = rememberPlatformStorageAction { save() }
     Dialog(onDismissRequest = { if (!busy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF0C0D10)).safeDrawingPadding().padding(horizontal = 12.dp),
+        Column(Modifier.fillMaxSize().background(palette.bg).safeDrawingPadding().padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = close, enabled = !busy) { Icon(Icons.Outlined.Close, s.close, tint = Color.White) }
-                Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = close, enabled = !busy) { Icon(Icons.Outlined.Close, s.close, tint = palette.label) }
+                Text(title, Modifier.weight(1f), color = palette.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (custom != null) IconButton(onClick = { confirm = true }, enabled = !busy) {
-                    Icon(Icons.Outlined.Restore, s.resetCover, tint = Color.White)
+                    Icon(Icons.Outlined.Restore, s.resetCover, tint = palette.label)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
@@ -104,11 +104,11 @@ internal fun CoverViewer(id: String, title: String, original: String?, close: ()
                             onSuccess = { loading = false; error = false },
                             onError = { loading = false; error = true })
                     }
-                    if (error || url.isNullOrBlank()) Text(s.loadError, color = Color.LightGray)
+                    if (error || url.isNullOrBlank()) Text(s.loadError, color = palette.labelSecondary)
                     if (busy || loading) CircularProgressIndicator(color = com.tsumugi.app.ui.theme.LocalTsumugiPalette.current.accentOnDark)
                 }
             }
-            if (note.isNotEmpty()) Text(note, Modifier.padding(8.dp), color = Color.White, style = com.tsumugi.app.ui.theme.TsumugiType.caption)
+            if (note.isNotEmpty()) Text(note, Modifier.padding(8.dp), color = palette.label, style = com.tsumugi.app.ui.theme.TsumugiType.caption)
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy && !url.isNullOrBlank(), onClick = {
                     saveWithPermission()

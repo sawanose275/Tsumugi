@@ -1,9 +1,6 @@
 package com.tsumugi.app.ui.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
-
-val LocalAppUpdates = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 data class AboutInfo(
     val version: String,
@@ -13,6 +10,10 @@ data class AboutInfo(
     val checking: Boolean,
     val status: String,
     val checkNow: () -> Unit,
+    val automatic: Boolean,
+    val background: Boolean,
+    val setAutomatic: (Boolean) -> Unit,
+    val setBackground: (Boolean) -> Unit,
     val logo: @Composable () -> Unit
 )
 

@@ -731,7 +731,11 @@ private fun QueueUnitRow(
             Text(
                 text = statusDetail,
                 style = TsumugiType.micro,
-                color = if (item.status == DownloadStatus.FAILED) palette.destructive else palette.labelSecondary,
+                color = when (item.status) {
+                    DownloadStatus.FAILED -> palette.destructive
+                    DownloadStatus.COMPLETED -> palette.success
+                    else -> palette.labelSecondary
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

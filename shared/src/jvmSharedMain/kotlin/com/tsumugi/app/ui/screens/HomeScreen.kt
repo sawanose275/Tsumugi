@@ -474,9 +474,9 @@ fun HomeScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         0.0f to Color.Transparent,
-                                        0.28f to Color(0x380A0C12),
-                                        0.64f to Color(0xB80A0C12),
-                                        1.0f to Color(0xEE0A0C12)
+                                        0.28f to palette.scrimSoft,
+                                        0.64f to palette.badgeBg,
+                                        1.0f to palette.scrimStrong.copy(.93f)
                                     )
                                 )
                         )
@@ -524,7 +524,7 @@ fun HomeScreen(
                                         .weight(0.85f)
                                         .tsumugiPressScale(saveInteraction, pressedScale = 0.96f)
                                         .clip(CircleShape)
-                                        .background(if (isFeaturedSaved) palette.accentOnDark.copy(alpha = 0.22f) else Color(0x38FFFFFF))
+                                        .background(if (isFeaturedSaved) palette.accentOnDark.copy(alpha = 0.22f) else palette.onMedia.copy(.22f))
                                         .clickable(interactionSource = saveInteraction, indication = null) {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                             scope.launch {

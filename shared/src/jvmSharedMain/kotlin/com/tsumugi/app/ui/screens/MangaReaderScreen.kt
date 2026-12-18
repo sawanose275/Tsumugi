@@ -154,6 +154,8 @@ import com.tsumugi.app.ui.components.QuietEmptyState
 import com.tsumugi.app.ui.theme.TsumugiRadius
 import com.tsumugi.app.ui.theme.TsumugiType
 import com.tsumugi.app.ui.theme.LocalTsumugiPalette
+import com.tsumugi.app.ui.theme.TsumugiPalette
+import com.tsumugi.app.ui.theme.tsumugiPaletteFor
 import com.tsumugi.app.ui.theme.LocalTsumugiStrings
 
 // A scrolling list has no height constraint. Bound decoding while keeping the original aspect ratio.
@@ -299,11 +301,12 @@ fun MangaReaderScreen(
     val s = LocalTsumugiStrings.current
     val scope = rememberCoroutineScope()
     val settings by container.settingsStore.settings.collectAsState()
+    val palette = LocalTsumugiPalette.current
     val session = container.mangaSession
 
     if (session == null) {
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF050506)),
+            modifier = Modifier.fillMaxSize().background(palette.bg),
             contentAlignment = Alignment.Center
         ) {
             QuietEmptyState(
@@ -381,7 +384,10 @@ fun MangaReaderScreen(
         MangaReaderBg.DARK_GRAY -> Color(0xFF1A1817)
         MangaReaderBg.WHITE -> Color(0xFFF6F3EE)
     }
-    val isLightCanvas = settings.mangaReaderBg == MangaReaderBg.WHITE
+    // Page background is independent of the theme used for the reader controls.
+    val canvas = remember(settings.themePreset, settings.mangaReaderBg) {
+        tsumugiPaletteFor(settings.themePreset, dark = settings.mangaReaderBg != MangaReaderBg.WHITE)
+    }
 
     val spreads = remember(pages, doublePageActive, settings.mangaDoublePageShift) {
         buildSpreads(pages, doublePageActive, settings.mangaDoublePageShift)
@@ -685,14 +691,14 @@ fun MangaReaderScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(
-                            color = if (isLightCanvas) LocalTsumugiPalette.current.accent else LocalTsumugiPalette.current.accentOnDark,
+                            color = canvas.accent,
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
                             s.loadingPages,
                             style = TsumugiType.caption,
-                            color = if (isLightCanvas) Color(0xFF555956) else Color(0xFF8C948B)
+                            color = canvas.labelSecondary
                         )
                     }
                 }
@@ -751,7 +757,7 @@ fun MangaReaderScreen(
                         hasPrev && slotIdx == 0 -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(
-                                    color = if (isLightCanvas) LocalTsumugiPalette.current.accent else LocalTsumugiPalette.current.accentOnDark,
+                                    color = canvas.accent,
                                     strokeWidth = 2.dp
                                 )
                             }
@@ -762,7 +768,7 @@ fun MangaReaderScreen(
                                 nextChapter = nextChapter,
                                 prevChapter = prevChapter,
                                 isPreviousPrompt = true,
-                                isLightBg = isLightCanvas,
+                                canvas = canvas,
                                 onToggleHud = { hudVisible = !hudVisible },
                                 onSelectChapter = {
                                     openChapterAtEnd = (it.id == prevChapter?.id)
@@ -777,7 +783,7 @@ fun MangaReaderScreen(
                                 nextChapter = nextChapter,
                                 prevChapter = prevChapter,
                                 isPreviousPrompt = false,
-                                isLightBg = isLightCanvas,
+                                canvas = canvas,
                                 onToggleHud = { hudVisible = !hudVisible },
                                 onSelectChapter = {
                                     if (it.id == nextChapter?.id) markCurrentChapterFinished()
@@ -790,7 +796,7 @@ fun MangaReaderScreen(
                         hasNext && slotIdx == nextAutoTriggerSlot -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(
-                                    color = if (isLightCanvas) LocalTsumugiPalette.current.accent else LocalTsumugiPalette.current.accentOnDark,
+                                    color = canvas.accent,
                                     strokeWidth = 2.dp
                                 )
                             }
@@ -799,6 +805,7 @@ fun MangaReaderScreen(
                             val spreadIdx = (slotIdx - prevOffset).coerceIn(0, spreads.lastIndex)
                             val spread = spreads[spreadIdx]
                             ZoomableMangaSpread(
+                                canvas = canvas,
                                 spread = spread,
                                 onDecoded = { decoded[it] = true },
                                 contentScale = imageContentScale,
@@ -849,11 +856,11 @@ fun MangaReaderScreen(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(22.dp),
-                                            color = Color(0xFF8C948B),
+                                            color = canvas.labelSecondary,
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(Modifier.height(6.dp))
-                                        Text("${page.index + 1}", style = TsumugiType.caption, color = Color(0xFF8C948B))
+                                        Text("${page.index + 1}", style = TsumugiType.caption, color = canvas.labelSecondary)
                                     }
                                 }
                             },
@@ -866,12 +873,12 @@ fun MangaReaderScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Outlined.Refresh, null, tint = Color(0xFF8C948B))
+                                        Icon(Icons.Outlined.Refresh, null, tint = canvas.labelSecondary)
                                         Spacer(Modifier.height(6.dp))
                                         Text(
                                             "${s.loadError} · ${s.retry}",
                                             style = TsumugiType.caption,
-                                            color = Color(0xFF8C948B)
+                                            color = canvas.labelSecondary
                                         )
                                     }
                                 }
@@ -889,7 +896,7 @@ fun MangaReaderScreen(
                             currentChapter = chapter,
                             nextChapter = nextChapter,
                             prevChapter = prevChapter,
-                            isLightBg = isLightCanvas,
+                            canvas = canvas,
                             onToggleHud = { hudVisible = !hudVisible },
                             onSelectChapter = {
                                 if (it.id == nextChapter?.id) markCurrentChapterFinished()
@@ -929,14 +936,14 @@ fun MangaReaderScreen(
                     .windowInsetsPadding(bottomBars)
                     .padding(bottom = 10.dp)
                     .clip(CircleShape)
-                    .background(Color(0xB3111211))
-                    .border(0.5.dp, Color(0x22ECEEEB), CircleShape)
+                    .background(palette.surface.copy(.94f))
+                    .border(0.5.dp, palette.borderStrong, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = pageText,
                     style = TsumugiType.micro,
-                    color = Color(0xFFECEEEB)
+                    color = palette.label
                 )
             }
         }
@@ -951,11 +958,7 @@ fun MangaReaderScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xF0111211), Color(0xB8111211), Color.Transparent)
-                        )
-                    )
+                    .background(palette.bg)
                     .windowInsetsPadding(topBars)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -970,14 +973,14 @@ fun MangaReaderScreen(
                     Text(
                         text = session.title,
                         style = TsumugiType.caption,
-                        color = Color(0xFF8C948B),
+                        color = palette.labelSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = chapter.title,
                         style = TsumugiType.bodyMedium,
-                        color = Color(0xFFECEEEB),
+                        color = palette.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -998,14 +1001,14 @@ fun MangaReaderScreen(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color(0xE61B1E1B))
+                    .background(palette.surfaceElevated)
                     .border(1.dp, LocalTsumugiPalette.current.accent.copy(alpha = 0.28f), CircleShape)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = if (savingImage) "Salvando na galeria..." else toastMsg.orEmpty(),
                     style = TsumugiType.caption,
-                    color = Color(0xFFECEEEB)
+                    color = palette.label
                 )
             }
         }
@@ -1022,7 +1025,7 @@ fun MangaReaderScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color(0xD8111211), Color(0xF5111211))
+                            colors = listOf(Color.Transparent, palette.bg.copy(.85f), palette.bg)
                         )
                     )
                     .windowInsetsPadding(bottomBars)
@@ -1034,8 +1037,8 @@ fun MangaReaderScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(TsumugiRadius.md))
-                        .background(Color(0xEB1B1E1B))
-                        .border(1.dp, Color(0x18ECEEEB), RoundedCornerShape(TsumugiRadius.md))
+                        .background(palette.surface)
+                        .border(1.dp, palette.border, RoundedCornerShape(TsumugiRadius.md))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1048,14 +1051,14 @@ fun MangaReaderScreen(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0x16ECEEEB))
+                            .background(palette.fill)
                             .clickable(enabled = leftChapter != null) { leftChapter?.let { chapter = it } },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SkipPrevious,
                             contentDescription = s.chapter,
-                            tint = if (leftChapter != null) Color(0xFFECEEEB) else Color(0xFF666059),
+                            tint = if (leftChapter != null) palette.label else palette.labelTertiary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1075,7 +1078,7 @@ fun MangaReaderScreen(
                                 colors = SliderDefaults.colors(
                                     thumbColor = LocalTsumugiPalette.current.accent,
                                     activeTrackColor = LocalTsumugiPalette.current.accent,
-                                    inactiveTrackColor = Color(0x2AECEEEB)
+                                    inactiveTrackColor = palette.borderStrong
                                 )
                             )
                         }
@@ -1086,21 +1089,21 @@ fun MangaReaderScreen(
                     Text(
                         text = if (pages.isEmpty()) "0/0" else "${(pageIndex + 1).coerceAtMost(pages.size)}/${pages.size}",
                         style = TsumugiType.caption,
-                        color = Color(0xFFECEEEB)
+                        color = palette.label
                     )
 
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0x16ECEEEB))
+                            .background(palette.fill)
                             .clickable(enabled = rightChapter != null) { rightChapter?.let { chapter = it } },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SkipNext,
                             contentDescription = s.chapter,
-                            tint = if (rightChapter != null) Color(0xFFECEEEB) else Color(0xFF666059),
+                            tint = if (rightChapter != null) palette.label else palette.labelTertiary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1553,6 +1556,7 @@ private fun SaveOptionRow(
 
 @Composable
 private fun ZoomableMangaSpread(
+    canvas: TsumugiPalette,
     spread: List<MangaPage>,
     onDecoded: (Int) -> Unit,
     contentScale: ContentScale,
@@ -1683,11 +1687,11 @@ private fun ZoomableMangaSpread(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(24.dp),
-                                    color = Color(0xFF8C948B),
+                                    color = canvas.labelSecondary,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Text("${page.index + 1}", style = TsumugiType.caption, color = Color(0xFF8C948B))
+                                Text("${page.index + 1}", style = TsumugiType.caption, color = canvas.labelSecondary)
                             }
                         }
                     },
@@ -1699,12 +1703,12 @@ private fun ZoomableMangaSpread(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Outlined.Refresh, null, tint = Color(0xFF8C948B), modifier = Modifier.size(26.dp))
+                                Icon(Icons.Outlined.Refresh, null, tint = canvas.labelSecondary, modifier = Modifier.size(26.dp))
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     "${s.loadError}\n${s.retry}",
                                     style = TsumugiType.caption,
-                                    color = Color(0xFF8C948B),
+                                    color = canvas.labelSecondary,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -1733,17 +1737,16 @@ private fun ChapterTransitionSlide(
     onBack: () -> Unit,
     compact: Boolean = false,
     isPreviousPrompt: Boolean = false,
-    isLightBg: Boolean = false,
+    canvas: TsumugiPalette,
     onToggleHud: () -> Unit = {}
 ) {
     val s = com.tsumugi.app.ui.theme.LocalTsumugiStrings.current
-    val palette = LocalTsumugiPalette.current
-    val primaryInk = if (isLightBg) Color(0xFF1A1B1A) else Color(0xFFECEEEB)
-    val secondaryInk = if (isLightBg) Color(0xFF555956) else Color(0xFF8C948B)
-    val accentColor = if (isLightBg) palette.accent else palette.accentOnDark
-    val onAccentColor = if (isLightBg) palette.accentText else Color(0xFF111211)
-    val subtleBg = if (isLightBg) Color(0xFFE7E4DE) else Color(0xFF282421)
-    val subtleBorder = if (isLightBg) Color(0x221A1B1A) else Color(0x22ECEEEB)
+    val primaryInk = canvas.label
+    val secondaryInk = canvas.labelSecondary
+    val accentColor = canvas.accent
+    val onAccentColor = canvas.accentText
+    val subtleBg = canvas.surfaceElevated
+    val subtleBorder = canvas.borderStrong
     Column(
         modifier = Modifier
             .then(if (compact) Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp) else Modifier.fillMaxSize().padding(32.dp))
@@ -1860,15 +1863,16 @@ private fun ReaderCircleButton(
     contentDescription: String,
     onClick: () -> Unit
 ) {
+    val palette = LocalTsumugiPalette.current
     Box(
         modifier = Modifier
             .size(38.dp)
             .clip(CircleShape)
-            .background(Color(0x24ECEEEB))
+            .background(palette.surfaceElevated)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, tint = Color(0xFFECEEEB), modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription, tint = palette.label, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1879,11 +1883,12 @@ private fun QuickReaderPill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val palette = LocalTsumugiPalette.current
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(Color(0xEB1B1E1B))
-            .border(1.dp, Color(0x1AECEEEB), CircleShape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, CircleShape)
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
@@ -1891,7 +1896,7 @@ private fun QuickReaderPill(
     ) {
         Icon(icon, null, tint = LocalTsumugiPalette.current.accent, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, style = TsumugiType.subheadMedium, color = Color(0xFFECEEEB), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = TsumugiType.subheadMedium, color = palette.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

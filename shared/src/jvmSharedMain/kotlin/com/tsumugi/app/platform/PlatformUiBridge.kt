@@ -53,7 +53,6 @@ expect fun PlatformVideoPlayerScreen(
 )
 
 expect fun platformWriteOutputStream(context: Context, uriOrPath: String): OutputStream?
-expect suspend fun platformSampleBackdropColor(context: Context, imageUrl: String): Long?
 expect fun platformClearImageCache(context: Context)
 expect suspend fun platformSaveImageBytesToGallery(
     context: Context,

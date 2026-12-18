@@ -49,7 +49,7 @@ Em Settings → Secrets and variables → Actions, configure os segredos do repo
 
 Sem a chave, o fluxo guarda apenas o artefato sem assinatura por dois dias e não cria uma Release. Com a chave configurada, os outros três segredos são obrigatórios. Quando a chave e o arquivo usam a mesma senha, cadastre o mesmo valor nos dois campos de senha.
 
-A execução usa o apksigner, verifica a assinatura e publica Tsumugi.apk e Tsumugi.apk.sha256 em uma release com tag android-N. O aplicativo consulta a release estável mais recente e ignora tags de outro formato. A verificação automática é feita ao abrir o aplicativo, com intervalo de seis horas após uma resposta válida. Em Configurações é possível desativá-la ou consultar imediatamente. O download usa o navegador e a instalação depende do usuário.
+A execução usa o apksigner, verifica a assinatura e publica Tsumugi.apk e Tsumugi.apk.sha256 em uma release com tag android-N. O aplicativo consulta a release estável mais recente e ignora tags de outro formato. A verificação automática é feita ao abrir o aplicativo, com intervalo de seis horas após uma resposta válida. Em Configurações → Sobre é possível desativá-la ou consultar imediatamente. O download usa o navegador e a instalação depende do usuário.
 
 Os avisos em segundo plano são opcionais. O WorkManager agenda verificações a cada seis horas com rede disponível, sujeitas às restrições de bateria do Android. Cada versão gera no máximo uma notificação. Ignorar uma versão suprime os avisos automáticos dela, mas a consulta manual ainda permite baixá-la.
 

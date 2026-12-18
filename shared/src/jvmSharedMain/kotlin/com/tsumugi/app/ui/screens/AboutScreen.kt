@@ -2,6 +2,8 @@ package com.tsumugi.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -105,6 +107,21 @@ internal fun AboutScreen(onBack: () -> Unit) {
                         if (info.checking) null else info.checkNow
                     )
                 }
+                item {
+                    UpdateSwitch(if (pt) "Verificar ao abrir o app" else "Check on startup",
+                        info.automatic, info.setAutomatic)
+                    if (info.automatic) {
+                        UpdateSwitch(if (pt) "Avisar também em segundo plano" else "Notify in the background",
+                            info.background, info.setBackground)
+                        Text(
+                            if (pt) "O Tsumugi consulta o GitHub a cada 6 horas, quando possível. Você decide quando baixar e instalar."
+                            else "Tsumugi checks GitHub every 6 hours when possible. You decide when to download and install.",
+                            Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                            style = TsumugiType.caption, color = palette.labelSecondary
+                        )
+                    }
+                    HorizontalDivider(color = palette.labelSecondary.copy(alpha = 0.24f))
+                }
                 item { AboutRow(if (pt) "O que há de novo" else "What's new") { open("/releases/latest") } }
                 item { AboutRow(if (pt) "Licenças de código aberto" else "Open source licenses") { licenses = true } }
                 item { AboutRow(if (pt) "Uso e privacidade" else "Use and privacy") { document = "DISCLAIMER.md" } }
@@ -124,6 +141,21 @@ internal fun AboutScreen(onBack: () -> Unit) {
                 if (linkError) item { Text(s.loadError, Modifier.padding(20.dp), color = palette.destructive) }
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val palette = LocalTsumugiPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(label, Modifier.weight(1f), color = palette.label, style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

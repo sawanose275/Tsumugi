@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,37 @@ data class TsumugiPalette(
     val onMedia: Color,
     val onMediaMuted: Color,
     val badgeBg: Color
-)
+) {
+    val isAmoled get() = isDark && bg == Color.Black
+    val success get() = accent
+    val completed get() = labelTertiary.legibleOn(surface)
+    val activeRow get() = accentSoft
+    val shelfHeading get() = accent.legibleOn(shelfGradient.first())
+    val shelfGradient: List<Color> get() {
+        val (top, middle) = when {
+            isAmoled -> .10f to .04f
+            isDark -> .16f to .08f
+            else -> .22f to .10f
+        }
+        return listOf(lerp(bg, accent, top), lerp(bg, accent, middle), bg)
+    }
+}
+
+// Keep the chosen hue when possible, moving toward neutral ink only for contrast.
+internal fun Color.legibleOn(background: Color, minimum: Float = 4.5f): Color {
+    val base = background.luminance()
+    fun contrast(c: Color): Float {
+        val ink = c.luminance()
+        return (maxOf(ink, base) + .05f) / (minOf(ink, base) + .05f)
+    }
+    if (contrast(this) >= minimum) return this
+    val end = if (base > .179f) Color.Black else Color.White
+    for (step in 1..20) {
+        val color = lerp(this, end, step / 20f)
+        if (contrast(color) >= minimum) return color
+    }
+    return end
+}
 
 private fun buildPalette(
     isDark: Boolean,
@@ -83,6 +114,7 @@ private fun buildPalette(
 ): TsumugiPalette {
     val nestedFill = lerp(surface, surfaceElevated, 0.65f)
     val highest = if (isDark) lerp(surfaceElevated, label, 0.08f) else lerp(surfaceElevated, surface, 0.28f)
+    val shade = lerp(Color.Black, accent, .09f)
     return TsumugiPalette(
         isDark = isDark,
         bg = bg,
@@ -96,10 +128,10 @@ private fun buildPalette(
         borderStrong = label.copy(alpha = if (isDark) 0.14f else 0.12f),
         separator = label.copy(alpha = if (isDark) 0.08f else 0.07f),
         label = label,
-        labelSecondary = labelSecondary,
-        labelTertiary = labelTertiary,
+        labelSecondary = labelSecondary.legibleOn(surface),
+        labelTertiary = labelTertiary.legibleOn(surface, 3f),
         accent = accent,
-        accentText = accentText,
+        accentText = accentText.legibleOn(accent),
         accentSoft = accent.copy(alpha = if (isDark) 0.18f else 0.13f),
         tint = label,
         tintText = bg,
@@ -108,21 +140,24 @@ private fun buildPalette(
         resumeBarBg = resumeBarBg,
         resumeBarLabel = resumeBarLabel,
         resumeBarMuted = resumeBarMuted,
-        scrimSoft = Color(0x400A0C12),
-        scrimStrong = Color(0xD90A0C12),
-        onMedia = Color(0xFFF7F9FF),
-        onMediaMuted = Color(0xD9E6ECFF),
-        badgeBg = Color(0xA60A0C12)
+        scrimSoft = shade.copy(.25f),
+        scrimStrong = shade.copy(.85f),
+        onMedia = Color.White,
+        onMediaMuted = Color.White.copy(.85f),
+        badgeBg = shade.copy(.72f)
     )
 }
 
 /**
  * HyDE-inspired Theme Collection calibrated for Forma 2's borderless tonal hierarchy.
  */
-fun tsumugiPaletteFor(preset: AppThemePreset, dark: Boolean): TsumugiPalette {
+fun tsumugiPaletteFor(preset: AppThemePreset, dark: Boolean, amoled: Boolean = false): TsumugiPalette {
     val base = rawPaletteFor(preset, dark)
-    return if (dark) base.copy(accentOnDark = base.accent)
-    else base.copy(accentOnDark = rawPaletteFor(preset, true).accent)
+    return when {
+        !dark -> base.copy(accentOnDark = rawPaletteFor(preset, true).accent)
+        amoled -> base.copy(bg = Color.Black, tabBar = Color.Black)
+        else -> base
+    }
 }
 
 private fun rawPaletteFor(preset: AppThemePreset, dark: Boolean): TsumugiPalette = when (preset) {
@@ -658,11 +693,13 @@ fun TsumugiTheme(
     content: @Composable () -> Unit
 ) {
     val dark = when (mode) {
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val palette = tsumugiPaletteFor(preset = preset, dark = dark)
+    val palette = androidx.compose.runtime.remember(preset, dark, mode) {
+        tsumugiPaletteFor(preset, dark, amoled = mode == ThemeMode.AMOLED)
+    }
     val strings = TsumugiI18n.forLanguage(language)
 
     val defaults = if (dark) darkColorScheme() else lightColorScheme()
@@ -682,7 +719,11 @@ fun TsumugiTheme(
         surfaceTint = Color.Transparent,
         outline = palette.borderStrong, outlineVariant = palette.separator,
         inverseSurface = palette.label, inverseOnSurface = palette.bg,
-        error = palette.destructive
+        inversePrimary = palette.accent.legibleOn(palette.label),
+        scrim = palette.scrimStrong.copy(alpha = 1f),
+        error = palette.destructive, onError = palette.bg.legibleOn(palette.destructive),
+        errorContainer = lerp(palette.surface, palette.destructive, .15f),
+        onErrorContainer = palette.label
     )
 
     CompositionLocalProvider(

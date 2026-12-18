@@ -57,8 +57,8 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.tsumugi.app.data.local.UnitStateEntity
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
@@ -84,9 +84,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import com.tsumugi.app.platform.LocalAppContext
@@ -116,10 +113,8 @@ import com.tsumugi.app.ui.components.TsumugiTextField
 import com.tsumugi.app.ui.components.GroupedCard
 import com.tsumugi.app.ui.components.GroupedDivider
 import com.tsumugi.app.ui.components.GroupedRow
-import com.tsumugi.app.ui.components.PosterTile
 import com.tsumugi.app.ui.components.SectionHeader
 import com.tsumugi.app.ui.components.SlidingSegmentedControl
-import com.tsumugi.app.ui.components.mediaTypeIcon
 import com.tsumugi.app.ui.theme.TsumugiRadius
 import com.tsumugi.app.ui.theme.TsumugiType
 import com.tsumugi.app.ui.theme.LocalTsumugiPalette
@@ -137,7 +132,7 @@ internal class DetailsScreenViewModel : ViewModel() {
     val sourcesScrollAnchor = PixelScrollAnchor()
     var synopsisExpanded by mutableStateOf(false)
     var relatedItems by mutableStateOf<List<CatalogItem>>(emptyList())
-    var relatedLoadedKey: String? = null
+    var relatedLoadedKey by mutableStateOf<String?>(null)
     var videoMeta by mutableStateOf<VideoMetaDetail?>(null)
     var videoMetaLoaded by mutableStateOf(false)
     var fetchedCatalog by mutableStateOf<CatalogItem?>(null)
@@ -147,6 +142,7 @@ internal class DetailsScreenViewModel : ViewModel() {
     var directMangaChapters by mutableStateOf<List<MangaChapter>>(emptyList())
     var chaptersAscending by mutableStateOf(false)
     val chaptersBySource = mutableStateMapOf<String, ChapterGuide>()
+    val chapterErrors = mutableStateMapOf<String, String>()
     var chaptersLoadedSignature: String? = null
     var activeMangaSourceKey by mutableStateOf<String?>(null)
     var manualSource by mutableStateOf(false)
@@ -188,6 +184,7 @@ fun DetailsScreen(
         vm.directMangaChapters = emptyList()
         vm.chaptersAscending = false
         vm.chaptersBySource.clear()
+        vm.chapterErrors.clear()
         vm.chaptersLoadedSignature = null
         vm.activeMangaSourceKey = if (container.externalJarEngine.isExternalJarMediaId(mediaId)) {
             container.externalJarEngine.sourceFromMediaId(mediaId)?.key
@@ -225,7 +222,6 @@ fun DetailsScreen(
     val synopsisExpanded = vm.synopsisExpanded
     var showCollectionsSheet by remember { mutableStateOf(false) }
     var newCollectionName by remember { mutableStateOf("") }
-    val relatedItems = vm.relatedItems
 
     val assignedCategoryIds = remember(categoryLinks, mediaId) {
         categoryLinks.map { it.categoryId }.toSet()
@@ -257,7 +253,9 @@ fun DetailsScreen(
     val chaptersBySource = vm.chaptersBySource
     var probingRemaining by remember(mediaId) { mutableIntStateOf(0) }
     var chapterRetry by remember(mediaId) { mutableIntStateOf(0) }
-    val chapterErrors = remember(mediaId) { mutableStateMapOf<String, String>() }
+    val chapterErrors = vm.chapterErrors
+    var expandedErrors by remember(mediaId) { mutableStateOf(false) }
+    var refreshingSources by remember(mediaId) { mutableStateOf(false) }
     fun chapterFailure(name: String, error: Throwable) {
         if (error is kotlinx.coroutines.CancellationException) throw error
         val http = generateSequence(error) { it.cause }
@@ -325,44 +323,62 @@ fun DetailsScreen(
     val coverUrl = externalDetail?.coverUrl ?: libraryItem?.coverUrl ?: cachedCatalog?.coverUrl ?: videoMeta?.coverUrl ?: currentProgress?.coverUrl
     val poster = CoverFiles.display(mediaId, coverUrl)
     var showCover by androidx.compose.runtime.saveable.rememberSaveable(mediaId) { mutableStateOf(false) }
-    if (showCover) CoverViewer(mediaId, title, coverUrl) { showCover = false }
     val backdropUrl = if (isAnime) {
         animeCatalog?.backdropUrl ?: externalDetail?.backdropUrl ?: libraryItem?.backdropUrl ?: videoMeta?.backdropUrl ?: currentProgress?.backdropUrl
     } else {
         videoMeta?.backdropUrl ?: externalDetail?.backdropUrl ?: libraryItem?.backdropUrl ?: cachedCatalog?.backdropUrl ?: currentProgress?.backdropUrl
     }
 
+    if (showCover) CoverViewer(mediaId, title, coverUrl ?: backdropUrl) { showCover = false }
+
     var showRelated by remember(mediaId) { mutableStateOf(false) }
     var relatedLoading by remember(mediaId) { mutableStateOf(false) }
     var relatedVersion by remember(mediaId) { mutableIntStateOf(0) }
     val isAniTitle = mediaType == MediaType.MANGA || subtype == VideoSubtype.ANIME
-    val canSuggest = if (isAniTitle) settings.discoverAniList else settings.discoverCinemeta
-    // Load similar / related titles for "Parecidos com este"
-    val relatedKey = "$mediaId|$title|${videoMeta?.genres.orEmpty().joinToString(",")}|$subtype|$canSuggest|$relatedVersion"
+    val catalogs = buildList {
+        if (isAniTitle) {
+            if (settings.discoverAniList) add("AniList")
+            if (settings.discoverMal) add("MyAnimeList")
+            if (settings.discoverKitsu) add("Kitsu")
+        } else if (settings.discoverCinemeta) add("Cinemeta")
+    }
+    var preferredCatalog by androidx.compose.runtime.saveable.rememberSaveable(mediaId) { mutableStateOf("") }
+    val catalog = preferredCatalog.takeIf { it in catalogs } ?: catalogs.firstOrNull().orEmpty()
+    val genres = cachedCatalog?.genres.orEmpty().ifEmpty { videoMeta?.genres.orEmpty() }
+        .ifEmpty { externalDetail?.genres.orEmpty() }
+    val genre = com.tsumugi.app.data.remote.kitsuCategory(genres)
+    val ptBr = s.code == "pt"
+    val catalogLabel = when (catalog) {
+        "Kitsu" -> if (genre == null) (if (ptBr) "Populares no Kitsu" else "Popular on Kitsu")
+            else "Kitsu · " + s.translateGenre(genre.replace('-', ' ').replaceFirstChar { it.uppercase() })
+        "MyAnimeList" -> "MyAnimeList · Jikan"
+        "AniList" -> s.recommendedBy
+        "Cinemeta" -> s.relatedGenre
+        else -> s.disabledSource
+    }
+    val relatedKey = "$mediaId|$title|$genres|$subtype|$catalog|${cachedCatalog?.malId}|$relatedVersion"
+    var relatedError by remember(relatedKey) { mutableStateOf(false) }
+    val relatedItems = if (vm.relatedLoadedKey == relatedKey) vm.relatedItems else emptyList()
     LaunchedEffect(relatedKey) {
-        if (title == "Sem título" || !canSuggest) {
-            vm.relatedItems = emptyList()
-            relatedLoading = false
-            return@LaunchedEffect
-        }
-        if (vm.relatedLoadedKey == relatedKey && vm.relatedItems.isNotEmpty()) {
+        if (title == "Sem título" || catalog.isEmpty() || (vm.relatedLoadedKey == relatedKey && relatedItems.isNotEmpty())) {
             relatedLoading = false
             return@LaunchedEffect
         }
         relatedLoading = true
-        val genres = videoMeta?.genres?.ifEmpty { cachedCatalog?.genres.orEmpty() }
-            ?: cachedCatalog?.genres.orEmpty()
-        vm.relatedItems = withTimeoutOrNull(7_000) {
-            container.catalogRepo.fetchRelatedTitles(
-                type = mediaType,
-                subtype = if (mediaType == MediaType.VIDEO) subtype else null,
-                mediaId = mediaId,
-                title = title,
-                genres = genres
-            )
-        }.orEmpty().filter(container.catalogRepo::allowed)
-        vm.relatedLoadedKey = relatedKey
-        relatedLoading = false
+        try {
+            val results = withTimeoutOrNull(15_000) {
+                container.catalogRepo.fetchRelatedTitles(mediaType, subtype, mediaId, title, genres, catalog, cachedCatalog?.malId)
+            }
+            relatedError = results == null
+            vm.relatedItems = results.orEmpty()
+            vm.relatedLoadedKey = relatedKey
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            relatedError = true
+        } finally {
+            relatedLoading = false
+        }
     }
 
     // Load video episodes / metadata from external repo (direct) or Cinemeta/IMDb
@@ -515,9 +531,14 @@ fun DetailsScreen(
     // Load manga chapters:
     // - Local .cbz or direct external .jar / repo item -> load directly
     // - Catalog item (e.g. Home/AniList) -> probe all enabled .jar + repo sources in parallel
-    val chaptersSig = remember(mediaType, mediaId, title, isDirectManga, enabledExternalSources, enabledRepoManga) {
-        if (isDirectManga) "$mediaType|$mediaId|$title|direct"
-        else "$mediaType|$mediaId|$title|${enabledExternalSources.map { it.key }}|${enabledRepoManga.map { it.key }}"
+    val directExtension = remember(mediaId, availableRepoExts) {
+        if (container.externalRepoEngine.isRepoMangaMediaId(mediaId))
+            mediaId.split('|').getOrNull(1)?.let(container.externalRepoEngine::findByKey)
+        else null
+    }
+    val chaptersSig = remember(mediaType, mediaId, title, isDirectManga, enabledExternalSources, enabledRepoManga, directExtension) {
+        if (isDirectManga) "$mediaType|$mediaId|$title|direct|${directExtension?.version}"
+        else "$mediaType|$mediaId|$title|${enabledExternalSources.map { it.key }}|${enabledRepoManga.map { it.key to it.version }}"
     }
     val aliasesForManga = cachedCatalog?.alternateTitles.orEmpty()
     LaunchedEffect(chaptersSig, chapterRetry, aliasesForManga) {
@@ -547,7 +568,7 @@ fun DetailsScreen(
             val (detail, chs) = runCatching {
                 withTimeoutOrNull(40_000) { container.externalRepoEngine.fetchMangaDetailsAndChapters(mediaId) }
                     ?: throw java.net.SocketTimeoutException()
-            }.onFailure { chapterFailure(title, it) }.getOrDefault(null to emptyList())
+            }.onFailure { chapterFailure(directExtension?.name ?: title, it) }.getOrDefault(null to emptyList())
             if (detail != null) {
                 vm.externalDetail = detail
                 container.catalogRepo.rememberItem(detail)
@@ -582,10 +603,13 @@ fun DetailsScreen(
             return@LaunchedEffect
         }
 
-        chaptersBySource.clear()
-        vm.activeMangaSourceKey = null
-        val jarTargets = enabledExternalSources
-        val repoTargets = enabledRepoManga
+        val partialRetry = chapterRetry > 0 && vm.chaptersLoadedSignature == null && chaptersBySource.isNotEmpty()
+        if (!partialRetry) {
+            chaptersBySource.clear()
+            vm.activeMangaSourceKey = null
+        }
+        val jarTargets = enabledExternalSources.filterNot { it.key in chaptersBySource }
+        val repoTargets = enabledRepoManga.filterNot { it.key in chaptersBySource }
         val jarGate = kotlinx.coroutines.sync.Semaphore(4)
         val totalProbes = jarTargets.size + repoTargets.size
         probingRemaining = totalProbes
@@ -1039,267 +1063,136 @@ fun DetailsScreen(
         }
     }
 
+    val malLink = if (catalog == "MyAnimeList") {
+        val kind = if (mediaType == MediaType.MANGA) "manga" else "anime"
+        val id = cachedCatalog?.malId?.toIntOrNull() ?: mediaId.takeIf { it.startsWith("mal-$kind-") }
+            ?.substringAfterLast('-')?.toIntOrNull()
+        if (id != null && id > 0) "https://myanimelist.net/$kind/$id/_/userrecs"
+        else "https://myanimelist.net/$kind.php?q=" + java.net.URLEncoder.encode(title, "UTF-8")
+    } else null
     if (showRelated) {
-        RecommendationsSheet(container, title, when {
-            !canSuggest -> s.disabledSource
-            isAniTitle -> s.recommendedBy
-            else -> s.relatedGenre
-        }, relatedLoading, relatedItems, { relatedVersion++ }, { showRelated = false }, onOpenDetails)
+        RecommendationsSheet(container, title, catalogLabel, relatedLoading, relatedItems,
+            { relatedVersion++ }, { showRelated = false }, onOpenDetails,
+            catalogs, catalog, { preferredCatalog = it }, relatedError, malLink)
     }
 
     val chapterRows = if (showEditions) chapterGuide.editions else filteredChapters
     val readCount = remember(chapterRows, completedUnitIds) { chapterRows.count { it.id in completedUnitIds } }
     val displayedChapters = if (chaptersAscending) chapterRows.asReversed() else chapterRows
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.bg)
-    ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 40.dp),
-            verticalArrangement = Arrangement.Top
-        ) {
-            // Full-Bleed Cinematic Backdrop + Poster + Title Header
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(290.dp)
-                ) {
-                    val heroImg = backdropUrl ?: poster
-                    if (!heroImg.isNullOrBlank()) {
-                        AsyncImage(
-                            model = heroImg,
-                            contentDescription = title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Box(modifier = Modifier.fillMaxSize().background(palette.surface))
-                    }
-                    // Multi-stop gradient melting seamlessly into palette.bg
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color(0x70111211),
-                                    0.40f to Color(0x28111211),
-                                    0.78f to palette.bg.copy(alpha = 0.88f),
-                                    1.0f to palette.bg
-                                )
-                            )
-                    )
+    val showProgress = currentProgress?.let { progress ->
+        val state = progress.chapterId?.let { statesByChapter[it] }
+        state == null || state.updatedAt <= progress.updatedAt
+    } == true
+    suspend fun saveTitle() {
+        container.saveFavorite(
+            LibraryEntity(
+                id = mediaId,
+                type = mediaType,
+                subtype = if (mediaType == MediaType.VIDEO) subtype else null,
+                source = cachedCatalog?.source ?: "catalog",
+                title = title,
+                subtitle = subtitle,
+                description = description,
+                coverUrl = coverUrl,
+                backdropUrl = backdropUrl,
+                year = cachedCatalog?.year ?: videoMeta?.year,
+                rating = cachedCatalog?.rating ?: videoMeta?.rating,
+                preferredSourceKey = activeMangaSourceKey,
+                imdbId = resolvedImdbId,
+                readingSubtype = readingSubtype
+            )
+        )
+    }
 
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(102.dp)
-                                .aspectRatio(2f / 3f)
-                                .shadow(12.dp, RoundedCornerShape(TsumugiRadius.md))
-                                .clip(RoundedCornerShape(TsumugiRadius.md))
-                                .background(palette.surface)
-                                .clickable(onClickLabel = s.viewCover) { showCover = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!poster.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = poster,
-                                    contentDescription = title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(mediaTypeIcon(mediaType), null, tint = palette.labelTertiary, modifier = Modifier.size(28.dp))
+    val video = mediaType == MediaType.VIDEO
+    val target = remember(chaptersInOrder, currentProgress?.chapterId, completedUnitIds) {
+        resumeTarget(chaptersInOrder, currentProgress?.chapterId, completedUnitIds) { it.id }
+    }
+    val kind = when {
+        !video -> s.kickerManga
+        subtype == VideoSubtype.ANIME -> s.kickerAnime
+        subtype == VideoSubtype.SERIES -> s.kickerSeries
+        else -> s.kickerMovie
+    }
+    val year = cachedCatalog?.year ?: videoMeta?.year ?: libraryItem?.year
+    val summarySubtitle = subtitle?.takeUnless { line ->
+        line.split(" · ").all { it == year?.toString() || it in genres }
+    }
+    val metadata = buildList {
+        addAll(genres.take(2).map { s.translateGenre(it) })
+        year?.let { add(it.toString()) }
+        if (!video && filteredChapters.isNotEmpty()) add("${filteredChapters.size} " +
+            if (ptBr && filteredChapters.size == 1) "capítulo" else s.chapters.lowercase())
+        if (seasons.size > 1) add("${seasons.size} ${s.seasons.lowercase()}")
+        else if (allEpisodes.isNotEmpty()) add("${allEpisodes.size} " +
+            if (ptBr && allEpisodes.size == 1) "episódio" else s.episodes.lowercase())
+    }.joinToString("   ·   ")
+    val reread = target != null && target.id in completedUnitIds
+    val status = buildList {
+        if (video && showProgress && currentProgress != null) {
+            add(currentProgress.unitLabel)
+            add("${currentProgress.percent}%")
+        } else {
+            if (!video && !reread && showProgress && currentProgress != null && currentProgress.chapterId == target?.id && currentProgress.duration > 0) {
+                add(if (ptBr) "Pág. ${currentProgress.position + 1} de ${currentProgress.duration}" else currentProgress.unitLabel)
+            }
+            if (readCount > 0) add(if (ptBr) if (readCount == 1) "1 lido" else "$readCount lidos" else "$readCount ${s.readTab.lowercase()}")
+            target?.sourceName?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }
+        if (isEmpty()) {
+            add(kind)
+            (cachedCatalog?.rating ?: videoMeta?.rating ?: libraryItem?.rating)?.let { add("★ $it") }
+        }
+    }.joinToString("    ·    ")
+    val action = when {
+        video -> if (showProgress) s.continueWatching else s.watch
+        loadingChapters && target == null -> s.loadingChapters
+        target == null -> s.sources
+        reread -> if (ptBr) "Reler" else s.read
+        !showProgress && readCount == 0 -> s.read
+        ptBr && !target.chapterNumber.isNullOrBlank() -> "${s.continueReading} · Cap. ${target.chapterNumber}"
+        else -> s.continueReading
+    }
+    val scrolled by remember(listState) { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val gradient = androidx.compose.ui.graphics.Brush.verticalGradient(palette.shelfGradient,
+        endY = with(androidx.compose.ui.platform.LocalDensity.current) { 414.dp.toPx() })
+    Column(Modifier.fillMaxSize().then(if (scrolled) Modifier.background(palette.bg) else Modifier.background(gradient))) {
+        ShelfBar(title.takeIf { scrolled }, libraryItem != null, onBack) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                if (libraryItem != null) container.removeFavorites(listOf(mediaId)) else saveTitle()
+            }
+        }
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+            item(key = "shelf") {
+                ShelfHeader(title, poster ?: backdropUrl, relatedItems, metadata, status, action, video,
+                    if (!video) s.chapters else if (seasons.isNotEmpty()) s.episodes else s.synopsis,
+                    { showCover = true }, onOpenDetails, start = {
+                        if (video) {
+                            val episode = guide.resume(selectedSeason, currentProgress?.episodeId, completedUnitIds)
+                            if (episode != null) vm.chosenSeason = episode.season
+                            if (episode != null || allEpisodes.isEmpty()) {
+                                if (!launchOfflineVideoIfAvailable(episode)) openStreamPicker(episode)
                             }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(bottom = 4.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    mediaType == MediaType.MANGA -> s.kickerManga
-                                    subtype == VideoSubtype.ANIME -> s.kickerAnime
-                                    subtype == VideoSubtype.SERIES -> s.kickerSeries
-                                    else -> s.kickerMovie
-                                },
-                                style = TsumugiType.micro,
-                                color = palette.accent
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = title,
-                                style = TsumugiType.largeTitle,
-                                color = palette.label,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (!subtitle.isNullOrBlank()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = subtitle,
-                                    style = TsumugiType.subhead,
-                                    color = palette.labelSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                        } else if (target != null) openMangaChapter(target)
+                        else if (!loadingChapters) onOpenExtensions()
+                    }, jump = {
+                        scope.launch { listState.animateScrollToItem(if (video && seasons.isEmpty()) 2 else 3) }
+                    })
+            }
+            item(key = "related") {
+                if (catalogs.isNotEmpty() && libraryItem?.source != "local-cbz") {
+                    RelatedShelf(catalogs, catalog, catalogLabel, relatedItems, relatedLoading, relatedError,
+                        { preferredCatalog = it }, { showRelated = true }, { relatedVersion++ }, onOpenDetails, malLink)
                 }
             }
-
-            // Primary Action Row (Warm Amber CTA + Library pill)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(palette.accent)
-                            .clickable {
-                                when (mediaType) {
-                                    MediaType.VIDEO -> {
-                                        if (allEpisodes.isNotEmpty()) {
-                                            val resumeEp = guide.resume(selectedSeason, currentProgress?.episodeId, completedUnitIds) ?: return@clickable
-                                            vm.chosenSeason = resumeEp.season
-                                            if (!launchOfflineVideoIfAvailable(resumeEp)) openStreamPicker(resumeEp)
-                                        } else {
-                                            if (!launchOfflineVideoIfAvailable(null)) openStreamPicker(null)
-                                        }
-                                    }
-                                    MediaType.MANGA -> {
-                                        val target = resumeTarget(chaptersInOrder, currentProgress?.chapterId, completedUnitIds) { it.id }
-                                        if (target != null) openMangaChapter(target)
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (mediaType == MediaType.VIDEO) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Outlined.MenuBook,
-                            contentDescription = null,
-                            tint = palette.accentText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (currentProgress != null) {
-                                if (mediaType == MediaType.VIDEO) s.continueWatching else s.continueReading
-                            } else if (mediaType == MediaType.VIDEO) s.watch else s.read,
-                            style = TsumugiType.subheadMedium,
-                            color = palette.accentText
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (libraryItem != null) palette.accentSoft else palette.surface)
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                scope.launch {
-                                    if (libraryItem != null) {
-                                        container.removeFavorites(listOf(mediaId))
-                                    } else {
-                                        container.saveFavorite(
-                                            LibraryEntity(
-                                                id = mediaId,
-                                                type = mediaType,
-                                                subtype = if (mediaType == MediaType.VIDEO) subtype else null,
-                                                source = cachedCatalog?.source ?: "catalog",
-                                                title = title,
-                                                subtitle = subtitle,
-                                                description = description,
-                                                coverUrl = coverUrl,
-                                                backdropUrl = backdropUrl,
-                                                year = cachedCatalog?.year ?: videoMeta?.year,
-                                                rating = cachedCatalog?.rating ?: videoMeta?.rating,
-                                                preferredSourceKey = activeMangaSourceKey,
-                                                imdbId = resolvedImdbId,
-                                                readingSubtype = readingSubtype
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (libraryItem != null) Icons.Outlined.Check else Icons.Outlined.Add,
-                            contentDescription = null,
-                            tint = if (libraryItem != null) palette.accent else palette.label,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = if (libraryItem != null) s.saved else s.save,
-                            style = TsumugiType.subheadMedium,
-                            color = if (libraryItem != null) palette.accent else palette.label
-                        )
-                    }
-
-                    // Direct Collections shortcut pill (auto-saves to Archive if needed)
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (assignedCategories.isNotEmpty()) palette.accentSoft else palette.surface)
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                scope.launch {
-                                    if (libraryItem == null) {
-                                        container.saveFavorite(
-                                            LibraryEntity(
-                                                id = mediaId,
-                                                type = mediaType,
-                                                subtype = if (mediaType == MediaType.VIDEO) subtype else null,
-                                                source = cachedCatalog?.source ?: "catalog",
-                                                title = title,
-                                                subtitle = subtitle,
-                                                description = description,
-                                                coverUrl = coverUrl,
-                                                backdropUrl = backdropUrl,
-                                                year = cachedCatalog?.year ?: videoMeta?.year,
-                                                rating = cachedCatalog?.rating ?: videoMeta?.rating,
-                                                preferredSourceKey = activeMangaSourceKey,
-                                                imdbId = resolvedImdbId,
-                                                readingSubtype = readingSubtype
-                                            )
-                                        )
-                                    }
-                                    showCollectionsSheet = true
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Label,
-                            contentDescription = s.collectionsLabel,
-                            tint = if (assignedCategories.isNotEmpty()) palette.accent else palette.label,
-                            modifier = Modifier.size(18.dp)
-                        )
+            item(key = "summary") {
+                ShelfSummary(summarySubtitle, description, synopsisExpanded, { vm.synopsisExpanded = !vm.synopsisExpanded }) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scope.launch {
+                        if (libraryItem == null) saveTitle()
+                        showCollectionsSheet = true
                     }
                 }
             }
@@ -1325,66 +1218,6 @@ fun DetailsScreen(
                                 Text(cat.name, style = TsumugiType.caption, color = palette.accent)
                             }
                         }
-                    }
-                }
-            }
-
-            item(key = "workActions") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.TextButton(onClick = { showRelated = true }) { Text(s.similarTitles) }
-                }
-            }
-            if (!description.isNullOrBlank()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 18.dp)
-                            .clip(RoundedCornerShape(TsumugiRadius.lg))
-                            .background(palette.surface)
-                            .clickable { vm.synopsisExpanded = !vm.synopsisExpanded }
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = description,
-                            style = TsumugiType.body,
-                            color = palette.labelSecondary,
-                            maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (description.length > 170) {
-                            Text(
-                                text = if (synopsisExpanded) s.readLess else s.readMore,
-                                style = TsumugiType.caption,
-                                color = palette.accent
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (currentProgress != null) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.5.dp)
-                                .clip(CircleShape)
-                                .background(palette.fill)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth((currentProgress.percent / 100f).coerceIn(0f, 1f))
-                                    .fillMaxHeight()
-                                    .background(palette.accent)
-                            )
-                        }
-                        Text(currentProgress.unitLabel, style = TsumugiType.caption, color = palette.labelSecondary)
                     }
                 }
             }
@@ -1539,7 +1372,7 @@ fun DetailsScreen(
                                     if (epWatched) append(" · Visto")
                                 },
                                 style = TsumugiType.micro,
-                                color = if (epWatched) palette.labelTertiary else palette.accent
+                                color = if (epWatched) palette.completed else palette.accent
                             )
                             Text(
                                 text = ep.title,
@@ -1627,7 +1460,7 @@ fun DetailsScreen(
                                 Column {
                                     SectionHeader(title = s.chapters, count = chapterRows.size.takeUnless { loadingChapters })
                                     if (chapterRows.isNotEmpty()) Text(
-                                        if (s.code == "pt") "$readCount lidos · ${chapterRows.size - readCount} não lidos"
+                                        if (s.code == "pt") "${if (readCount == 1) "1 lido" else "$readCount lidos"} · ${if (chapterRows.size - readCount == 1) "1 não lido" else "${chapterRows.size - readCount} não lidos"}"
                                         else "$readCount read · ${chapterRows.size - readCount} unread",
                                         style = TsumugiType.caption, color = palette.labelSecondary
                                     )
@@ -1652,12 +1485,31 @@ fun DetailsScreen(
                             }
                         }
                         if (!loadingChapters && chapterErrors.isNotEmpty()) {
-                            Text(s.loadError + " · " + chapterErrors.values.joinToString(), style = TsumugiType.caption,
-                                color = palette.labelSecondary)
-                            androidx.compose.material3.TextButton(onClick = {
-                                vm.chaptersLoadedSignature = null
-                                chapterRetry++
-                            }) { Text(if (s.code == "pt") "Tentar novamente" else "Retry") }
+                            val partial = chapterRows.isNotEmpty()
+                            if (partial) Text(
+                                (if (ptBr) "Fontes indisponíveis" else "Unavailable sources") +
+                                    " (${chapterErrors.size}) " + if (expandedErrors) "▴" else "▾",
+                                Modifier.clickable { expandedErrors = !expandedErrors }.padding(vertical = 6.dp),
+                                style = TsumugiType.caption, color = palette.labelSecondary
+                            )
+                            if (!partial || expandedErrors) {
+                                Text(chapterErrors.values.joinToString(), style = TsumugiType.caption, color = palette.labelSecondary)
+                                androidx.compose.material3.TextButton(enabled = !refreshingSources, onClick = {
+                                    refreshingSources = true
+                                    scope.launch {
+                                        try {
+                                            val ids = (enabledRepoManga + listOfNotNull(directExtension))
+                                                .filter { it.name in chapterErrors }.map { it.repoId }.toSet()
+                                            extensions.filter { it.enabled && it.id in ids }.forEach { repo ->
+                                                runCatching { withTimeoutOrNull(10_000) { container.externalRepoEngine.refreshRepo(repo) } }
+                                                ensureActive()
+                                            }
+                                            vm.chaptersLoadedSignature = null
+                                            chapterRetry++
+                                        } finally { refreshingSources = false }
+                                    }
+                                }) { Text(if (refreshingSources) "…" else if (ptBr) "Atualizar fontes e tentar novamente" else "Refresh sources and retry") }
+                            }
                         }
                         if (!isDirectManga && sourcesWithChapters.isNotEmpty()) {
                             Row(
@@ -1896,12 +1748,14 @@ fun DetailsScreen(
                         val savedChapter = statesByChapter[ch.id]
                         val position = savedChapter?.position ?: currentProgress?.takeIf { it.chapterId == ch.id }?.position
                         val pt = s.code == "pt"
+                        val reading = !chRead && position != null && (position > 0 ||
+                            (currentProgress?.chapterId == ch.id && currentProgress.updatedAt >= (savedChapter?.updatedAt ?: 0L)))
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
                                 .clip(shape)
-                                .background(palette.surface)
+                                .background(if (reading) palette.activeRow else palette.surface)
                         ) {
                             if (idx > 0) GroupedDivider()
                             val chSubtitle = if (chDl?.status == DownloadStatus.RUNNING) {
@@ -1918,17 +1772,18 @@ fun DetailsScreen(
                             }
                             GroupedRow(
                                 title = ch.title,
-                                subtitle = chSubtitle,
+                                subtitle = listOfNotNull(
+                                    if (reading) "${s.page} ${(position ?: 0L) + 1}" else null,
+                                    chSubtitle.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
                                 muted = chRead,
                                 value = when {
                                     chRead -> if (pt) "Lido" else "Read"
-                                    position != null && (position > 0 || (currentProgress?.chapterId == ch.id &&
-                                        currentProgress.updatedAt >= (savedChapter?.updatedAt ?: 0L))) ->
-                                        if (pt) "Lendo · Pág. ${position + 1}" else "Reading · p. ${position + 1}"
+                                    reading -> if (pt) "Lendo" else "Reading"
                                     else -> null
                                 },
                                 leading = {
-                                    androidx.compose.material3.IconButton(onClick = {
+                                    androidx.compose.material3.IconButton(modifier = Modifier.size(28.dp), onClick = {
                                         scope.launch {
                                             container.database.unitStateDao().upsert(
                                                 UnitStateEntity(mediaId, ch.id, completed = !chRead,
@@ -1936,14 +1791,17 @@ fun DetailsScreen(
                                             )
                                         }
                                     }) {
-                                        Icon(
-                                            if (chRead) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                            if (chRead) {
-                                                if (pt) "Marcar como não lido" else "Mark unread"
-                                            } else if (pt) "Marcar como lido" else "Mark read",
-                                            tint = if (chRead) palette.labelSecondary else palette.accentText,
-                                            modifier = Modifier.size(22.dp)
-                                        )
+                                        val action = if (chRead) {
+                                            if (pt) "Marcar como não lido" else "Mark unread"
+                                        } else if (pt) "Marcar como lido" else "Mark read"
+                                        if (chRead || reading) {
+                                            Icon(if (chRead) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.MenuBook,
+                                                action, tint = if (reading) palette.accent else palette.completed,
+                                                modifier = Modifier.size(17.dp))
+                                        } else {
+                                            Box(Modifier.size(8.dp).background(palette.accent, CircleShape)
+                                                .semantics { contentDescription = action })
+                                        }
                                     }
                                 },
                                 trailing = if (ch.sourceKind != "local-cbz") {
@@ -2003,65 +1861,6 @@ fun DetailsScreen(
                 }
             }
 
-            // "Parecidos com este" Related Recommendations Shelf
-            if (relatedItems.isNotEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(top = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = TsumugiSpacing.screen),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            SectionHeader(title = s.similarTitles)
-                            Text(if (isAniTitle) s.recommendedBy else s.relatedGenre, style = TsumugiType.caption, color = palette.labelSecondary)
-                        }
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(relatedItems, key = { "rel|${it.id}" }) { item ->
-                                val tag = when {
-                                    item.type == MediaType.MANGA -> s.singularManga
-                                    item.subtype == VideoSubtype.ANIME -> s.singularAnime
-                                    item.subtype == VideoSubtype.SERIES -> s.singularSeries
-                                    else -> s.singularMovie
-                                }
-                                PosterTile(
-                                    title = item.title,
-                                    categoryTag = tag,
-                                    metaRight = item.year,
-                                    coverUrl = CoverFiles.display(item.id, item.coverUrl),
-                                    mediaType = item.type,
-                                    width = 118.dp,
-                                    onClick = { onOpenDetails(item.type, item.id) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Floating translucent circular Back button pinned over the full-bleed backdrop
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(palette.badgeBg)
-                .clickable { onBack() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = s.back,
-                tint = palette.onMedia,
-                modifier = Modifier.size(19.dp)
-            )
         }
     }
 

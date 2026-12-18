@@ -1679,7 +1679,7 @@ private fun LibraryCoverCard(
             }
 
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                0f to Color.Transparent, .45f to Color.Black.copy(.18f), 1f to Color.Black.copy(.92f)
+                0f to Color.Transparent, .45f to palette.scrimSoft.copy(.18f), 1f to palette.scrimStrong.copy(.92f)
             )))
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .wrapContentHeight(Alignment.Bottom)
@@ -1691,10 +1691,10 @@ private fun LibraryCoverCard(
                     dense -> TsumugiType.caption.copy(fontSize = 11.sp, lineHeight = 13.sp)
                     wide && !compact -> TsumugiType.subheadMedium
                     else -> TsumugiType.caption
-                }, color = if (compact) palette.label else Color.White)
+                }, color = if (compact) palette.label else palette.onMedia)
                 if ((!compact && !dense) || status != null) {
                     Text(listOfNotNull(status ?: itemCategoryTag(item, LocalTsumugiStrings.current), item.year?.takeIf { !dense && it.isNotBlank() }).joinToString(" · "),
-                        style = TsumugiType.micro, color = if (compact) palette.labelSecondary else Color.White.copy(.82f))
+                        style = TsumugiType.micro, color = if (compact) palette.labelSecondary else palette.onMediaMuted)
                 }
             }
 
@@ -1720,13 +1720,13 @@ private fun LibraryCoverCard(
                         .padding(top = if (chapterBadge != null) 26.dp else 0.dp)
                         .padding(6.dp)
                         .clip(CircleShape)
-                        .background(Color(0xB8111211))
+                        .background(palette.badgeBg)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(Icons.Outlined.DownloadDone, null, tint = Color.White, modifier = Modifier.size(11.dp))
-                    Text(downloadsCount.toString(), style = TsumugiType.micro, color = Color.White)
+                    Icon(Icons.Outlined.DownloadDone, null, tint = palette.onMedia, modifier = Modifier.size(11.dp))
+                    Text(downloadsCount.toString(), style = TsumugiType.micro, color = palette.onMedia)
                 }
             }
 
@@ -1737,7 +1737,7 @@ private fun LibraryCoverCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color(0x55000000))
+                        .background(palette.scrimSoft)
                 ) {
                     Box(
                         modifier = Modifier

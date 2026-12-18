@@ -106,7 +106,8 @@ enum class LibraryViewMode(val label: String) {
 enum class ThemeMode(val label: String) {
     SYSTEM("Sistema"),
     DARK("Escuro"),
-    LIGHT("Claro")
+    LIGHT("Claro"),
+    AMOLED("AMOLED")
 }
 
 @Serializable
@@ -260,6 +261,7 @@ data class AppSettings(
     val discoverCinemeta: Boolean = true,
     val discoverAniList: Boolean = true,
     val discoverMal: Boolean = true,
+    val discoverKitsu: Boolean = true,
     val discoverRecommended: Boolean = true,
     val discoverStremioCatalogs: Boolean = true,
     val letterboxdLists: List<LetterboxdListConfig> = emptyList(),
