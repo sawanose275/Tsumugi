@@ -30,7 +30,6 @@ import com.tsumugi.app.platform.platformClearAllAppData
 import com.tsumugi.app.platform.platformCopyToClipboard
 import com.tsumugi.app.platform.platformDatabaseTransaction
 import com.tsumugi.app.platform.platformOpenInputStream
-import com.tsumugi.app.platform.platformReadLegalAsset
 import com.tsumugi.app.platform.platformWriteOutputStream
 import com.tsumugi.app.platform.rememberPlatformFileOpener
 import com.tsumugi.app.platform.rememberPlatformFileSaver
@@ -99,6 +98,7 @@ fun SettingsScreen(
     container: TsumugiContainer,
     onBack: (() -> Unit)? = null,
     onOpenExtensions: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenDownloads: () -> Unit = {},
     onOpenExplorer: () -> Unit = {}
 ) {
@@ -137,7 +137,6 @@ fun SettingsScreen(
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var confirmErase by remember { mutableStateOf(false) }
-    var showLegalSheet by remember { mutableStateOf(false) }
     val json = remember { Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true } }
 
     val defaultBackupName = remember {
@@ -218,6 +217,13 @@ fun SettingsScreen(
                 }
             }
 
+        item(key = "about") {
+            val info = LocalAboutInfo.current
+            GroupedCard {
+                GroupedRow(title = s.about, icon = Icons.Outlined.Info,
+                    value = "Tsumugi ${info.version}", showChevron = true, onClick = onOpenAbout)
+            }
+        }
         item(key = "app-updates") { LocalAppUpdates.current?.invoke() }
 
         // Sources & Extensions
@@ -519,21 +525,6 @@ fun SettingsScreen(
             }
         }
 
-        // Legal, Disclaimer & Open-Source Licenses
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeader(title = s.about, grouped = true)
-                GroupedCard {
-                    GroupedRow(
-                        title = s.licenses,
-                        value = "GPLv3",
-                        icon = Icons.Outlined.Info,
-                        showChevron = true,
-                        onClick = { showLegalSheet = true }
-                    )
-                }
-            }
-        }
         }
     }
 
@@ -552,50 +543,6 @@ fun SettingsScreen(
                 }) { Text(s.deleteLabel, color = palette.destructive) }
             }
         )
-    }
-
-    if (showLegalSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showLegalSheet = false },
-            containerColor = palette.surface,
-            contentColor = palette.label
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = TsumugiSpacing.sheet, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(s.licenses, style = TsumugiType.headline, color = palette.label)
-                Text(s.sourceNotice, style = TsumugiType.caption, color = palette.labelSecondary)
-                var document by remember { mutableStateOf<String?>(null) }
-                val docs = listOf(s.privacyDoc + " (PT-BR)" to "DISCLAIMER.md", s.creditsDoc + " (PT-BR)" to "NOTICE.md",
-                    "GNU GPL v3" to "LICENSE", s.dependenciesDoc to "dependencies.txt")
-                docs.forEach { (label, file) ->
-                    GroupedRow(title = label, showChevron = document != file, onClick = {
-                        document = if (document == file) null else file
-                    })
-                }
-                document?.let { file ->
-                    val chunks by androidx.compose.runtime.produceState<List<String>>(emptyList(), file) {
-                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            (platformReadLegalAsset(context, file) ?: "Documento não disponível nesta compilação.")
-                                .lines()
-                                .chunked(35)
-                                .map { it.joinToString("\n") }
-                        }
-                    }
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Column {
-                            chunks.forEach { Text(it, style = TsumugiType.caption, color = palette.labelSecondary) }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
     }
 
     if (backupMode != null) {

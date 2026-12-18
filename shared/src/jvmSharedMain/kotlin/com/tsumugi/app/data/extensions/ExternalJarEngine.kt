@@ -771,16 +771,10 @@ class ExternalJarEngine(
                 put("Referer", "https://${parser.domain}/")
             }
         }
-        rawPages.mapIndexedNotNull { idx, page ->
+        rawPages.mapIndexed { idx, page ->
             val resolved = runCatching { parser.getPageUrl(page) }.getOrNull().orEmpty().ifBlank { page.url }
-            val finalUrl = when {
-                resolved.startsWith("http://") || resolved.startsWith("https://") -> resolved
-                resolved.startsWith("//") -> "https:$resolved"
-                resolved.startsWith("/") -> "https://${parser.domain}$resolved"
-                else -> resolved
-            }
-            if (finalUrl.isBlank()) null
-            else MangaPage(index = idx, url = finalUrl, headers = headersMap)
+            val finalUrl = pageAddress(resolved, "https://${parser.domain}/") { null }
+            MangaPage(index = idx, url = finalUrl, headers = headersMap)
         }
     }
 

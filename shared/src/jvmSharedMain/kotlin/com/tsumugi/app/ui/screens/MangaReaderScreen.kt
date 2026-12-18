@@ -454,11 +454,18 @@ fun MangaReaderScreen(
         }
     }
 
-    // Auto-save reading progress
-    LaunchedEffect(chapter.id, pageIndex, pages.size) {
+    // Prefetch can decode the last page before the reader actually reaches it.
+    val decoded = remember(chapter.id, pages) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
+    val visiblePages = remember(spreads, pageIndex, isPagedMode) {
+        if (isPagedMode) spreads.firstOrNull { group -> group.any { it.index == pageIndex } }
+            ?.map { it.index }.orEmpty() else listOf(pageIndex)
+    }
+    val ready = visiblePages.isNotEmpty() && visiblePages.all { decoded[it] == true }
+    LaunchedEffect(chapter.id, pageIndex, pages.size, ready, visiblePages) {
+        if (!ready) return@LaunchedEffect
         if (pages.isEmpty()) return@LaunchedEffect
         val total = pages.size
-        val clamped = pageIndex.coerceIn(0, total - 1)
+        val clamped = visiblePages.last().coerceIn(0, total - 1)
         val pct = (((clamped + 1) * 100) / total).coerceIn(0, 100)
         val chLabel = chapter.chapterNumber?.let { "Cap. $it" } ?: chapter.title
         container.saveProgress(
@@ -500,7 +507,7 @@ fun MangaReaderScreen(
     )
 
     fun markCurrentChapterFinished() {
-        if (pages.isEmpty()) return
+        if (pages.isEmpty() || decoded[pages.lastIndex] != true) return
         val total = pages.size
         val lastIdx = (total - 1).coerceAtLeast(0)
         val chLabel = chapter.chapterNumber?.let { "Cap. $it" } ?: chapter.title
@@ -793,6 +800,7 @@ fun MangaReaderScreen(
                             val spread = spreads[spreadIdx]
                             ZoomableMangaSpread(
                                 spread = spread,
+                                onDecoded = { decoded[it] = true },
                                 contentScale = imageContentScale,
                                 sideMargin = sideMarginDp,
                                 colorFilter = grayscaleFilter,
@@ -827,6 +835,7 @@ fun MangaReaderScreen(
                         }
                         SubcomposeAsyncImage(
                             model = req,
+                            onSuccess = { decoded[page.index] = true },
                             contentDescription = "${s.page} ${page.index + 1}",
                             contentScale = ContentScale.FillWidth,
                             colorFilter = grayscaleFilter,
@@ -1545,6 +1554,7 @@ private fun SaveOptionRow(
 @Composable
 private fun ZoomableMangaSpread(
     spread: List<MangaPage>,
+    onDecoded: (Int) -> Unit,
     contentScale: ContentScale,
     sideMargin: Dp,
     colorFilter: ColorFilter?,
@@ -1663,6 +1673,7 @@ private fun ZoomableMangaSpread(
                 }
                 SubcomposeAsyncImage(
                     model = req,
+                    onSuccess = { onDecoded(page.index) },
                     contentDescription = "${s.page} ${page.index + 1}",
                     alignment = pageAlignment,
                     contentScale = if (orderedPages.size == 2) ContentScale.Fit else contentScale,

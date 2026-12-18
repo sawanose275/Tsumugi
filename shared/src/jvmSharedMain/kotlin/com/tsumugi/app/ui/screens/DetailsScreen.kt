@@ -57,6 +57,9 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import com.tsumugi.app.data.local.UnitStateEntity
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
@@ -123,6 +126,7 @@ import com.tsumugi.app.ui.theme.LocalTsumugiPalette
 import com.tsumugi.app.ui.theme.LocalTsumugiStrings
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -211,6 +215,7 @@ fun DetailsScreen(
     val completedUnitIds = remember(unitStates) {
         unitStates.filter { it.completed }.map { it.unitId }.toSet()
     }
+    val statesByChapter = remember(unitStates) { unitStates.associateBy { it.unitId } }
     var downloadFeedback by remember { mutableStateOf<String?>(null) }
     var batchSeasonBusy by remember { mutableStateOf(false) }
     var pendingDeleteDownload by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -251,6 +256,14 @@ fun DetailsScreen(
     val chaptersAscending = vm.chaptersAscending
     val chaptersBySource = vm.chaptersBySource
     var probingRemaining by remember(mediaId) { mutableIntStateOf(0) }
+    var chapterRetry by remember(mediaId) { mutableIntStateOf(0) }
+    val chapterErrors = remember(mediaId) { mutableStateMapOf<String, String>() }
+    fun chapterFailure(name: String, error: Throwable) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        val http = generateSequence(error) { it.cause }
+            .filterIsInstance<eu.kanade.tachiyomi.network.HttpException>().firstOrNull()
+        chapterErrors[name] = if (http == null) name else "$name (HTTP ${http.code})"
+    }
     val enabledJarKeys by container.externalJarEngine.enabledKeys.collectAsState()
     val availableJarSources by container.externalJarEngine.availableSources.collectAsState()
     val enabledExternalSources = remember(enabledJarKeys, availableJarSources) {
@@ -506,11 +519,15 @@ fun DetailsScreen(
         if (isDirectManga) "$mediaType|$mediaId|$title|direct"
         else "$mediaType|$mediaId|$title|${enabledExternalSources.map { it.key }}|${enabledRepoManga.map { it.key }}"
     }
-    LaunchedEffect(chaptersSig) {
+    val aliasesForManga = cachedCatalog?.alternateTitles.orEmpty()
+    LaunchedEffect(chaptersSig, chapterRetry, aliasesForManga) {
         if (mediaType != MediaType.MANGA || title == "Sem título") return@LaunchedEffect
         if (vm.chaptersLoadedSignature == chaptersSig && (vm.directMangaChapters.isNotEmpty() || vm.chaptersBySource.isNotEmpty())) {
             return@LaunchedEffect
         }
+        chapterErrors.clear()
+        loadingDirectChapters = false
+        probingRemaining = 0
         if (libraryItem?.source == "local-cbz" && !libraryItem.localUri.isNullOrBlank()) {
             vm.directMangaChapters = listOf(
                 MangaChapter(
@@ -528,8 +545,9 @@ fun DetailsScreen(
             loadingDirectChapters = true
             vm.directMangaChapters = emptyList()
             val (detail, chs) = runCatching {
-                container.externalRepoEngine.fetchMangaDetailsAndChapters(mediaId)
-            }.getOrDefault(null to emptyList())
+                withTimeoutOrNull(40_000) { container.externalRepoEngine.fetchMangaDetailsAndChapters(mediaId) }
+                    ?: throw java.net.SocketTimeoutException()
+            }.onFailure { chapterFailure(title, it) }.getOrDefault(null to emptyList())
             if (detail != null) {
                 vm.externalDetail = detail
                 container.catalogRepo.rememberItem(detail)
@@ -543,6 +561,7 @@ fun DetailsScreen(
             loadingDirectChapters = true
             vm.directMangaChapters = emptyList()
             val (detail, chs) = runCatching { container.externalJarEngine.fetchDetailsAndChapters(mediaId) }
+                .onFailure { chapterFailure(title, it) }
                 .getOrDefault(null to emptyList())
             if (detail != null) {
                 vm.externalDetail = detail
@@ -565,8 +584,9 @@ fun DetailsScreen(
 
         chaptersBySource.clear()
         vm.activeMangaSourceKey = null
-        val jarTargets = enabledExternalSources.take(24)
-        val repoTargets = enabledRepoManga.take(80)
+        val jarTargets = enabledExternalSources
+        val repoTargets = enabledRepoManga
+        val jarGate = kotlinx.coroutines.sync.Semaphore(4)
         val totalProbes = jarTargets.size + repoTargets.size
         probingRemaining = totalProbes
         if (totalProbes == 0) {
@@ -589,10 +609,14 @@ fun DetailsScreen(
             launch {
                 try {
                     val chs = runCatching {
-                        withTimeoutOrNull(14_000) {
-                            container.externalJarEngine.fetchChaptersByTitle(src, title)
+                        jarGate.withPermit {
+                            withTimeoutOrNull(28_000) {
+                                lookupChapters(title, aliasesForManga) {
+                                    container.externalJarEngine.fetchChaptersByTitle(src, it)
+                                }
+                            } ?: throw java.net.SocketTimeoutException()
                         }
-                    }.getOrNull().orEmpty()
+                    }.onFailure { chapterFailure(src.title, it) }.getOrNull().orEmpty()
                     if (chs.isNotEmpty()) {
                         chaptersBySource[src.key] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ChapterGuide(chs) }
                         if (vm.activeMangaSourceKey == null) {
@@ -608,8 +632,10 @@ fun DetailsScreen(
             launch {
                 try {
                     val chs = runCatching {
-                        container.externalRepoEngine.fetchMangaChaptersByTitle(ext, title)
-                    }.getOrNull().orEmpty()
+                        lookupChapters(title, aliasesForManga) {
+                            container.externalRepoEngine.fetchMangaChaptersByTitle(ext, it)
+                        }
+                    }.onFailure { chapterFailure(ext.name, it) }.getOrNull().orEmpty()
                     if (chs.isNotEmpty()) {
                         chaptersBySource[ext.key] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ChapterGuide(chs) }
                         if (vm.activeMangaSourceKey == null) {
@@ -1022,6 +1048,7 @@ fun DetailsScreen(
     }
 
     val chapterRows = if (showEditions) chapterGuide.editions else filteredChapters
+    val readCount = remember(chapterRows, completedUnitIds) { chapterRows.count { it.id in completedUnitIds } }
     val displayedChapters = if (chaptersAscending) chapterRows.asReversed() else chapterRows
 
     Box(
@@ -1597,7 +1624,14 @@ fun DetailsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Box(modifier = Modifier.weight(1f)) {
-                                SectionHeader(title = s.chapters, count = chapterGuide.count.takeUnless { loadingChapters })
+                                Column {
+                                    SectionHeader(title = s.chapters, count = chapterRows.size.takeUnless { loadingChapters })
+                                    if (chapterRows.isNotEmpty()) Text(
+                                        if (s.code == "pt") "$readCount lidos · ${chapterRows.size - readCount} não lidos"
+                                        else "$readCount read · ${chapterRows.size - readCount} unread",
+                                        style = TsumugiType.caption, color = palette.labelSecondary
+                                    )
+                                }
                             }
                             if (probingRemaining > 0 && filteredChapters.isNotEmpty()) {
                                 Row(
@@ -1616,6 +1650,14 @@ fun DetailsScreen(
                                     )
                                 }
                             }
+                        }
+                        if (!loadingChapters && chapterErrors.isNotEmpty()) {
+                            Text(s.loadError + " · " + chapterErrors.values.joinToString(), style = TsumugiType.caption,
+                                color = palette.labelSecondary)
+                            androidx.compose.material3.TextButton(onClick = {
+                                vm.chaptersLoadedSignature = null
+                                chapterRetry++
+                            }) { Text(if (s.code == "pt") "Tentar novamente" else "Retry") }
                         }
                         if (!isDirectManga && sourcesWithChapters.isNotEmpty()) {
                             Row(
@@ -1670,12 +1712,12 @@ fun DetailsScreen(
                                     title = if (!hasAnyMangaSource && !isDirectManga) {
                                         s.noMangaSourcesTitle
                                     } else {
-                                        s.noChapters
+                                        if (chapterErrors.isEmpty()) s.noChapters else s.sources
                                     },
                                     subtitle = if (!hasAnyMangaSource && !isDirectManga) {
                                         s.readHint
                                     } else {
-                                        s.noResults
+                                        if (chapterErrors.isEmpty()) s.noResults else s.rowSourcesTitle
                                     },
                                     showChevron = true,
                                     onClick = onOpenExtensions
@@ -1851,6 +1893,9 @@ fun DetailsScreen(
                         }
                         val chDl = downloadsByUnit[ch.id]
                         val chRead = ch.id in completedUnitIds
+                        val savedChapter = statesByChapter[ch.id]
+                        val position = savedChapter?.position ?: currentProgress?.takeIf { it.chapterId == ch.id }?.position
+                        val pt = s.code == "pt"
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1869,13 +1914,38 @@ fun DetailsScreen(
                                     ch.language?.uppercase(),
                                     ch.scanlator,
                                     ch.pagesCount?.let { "${s.page} · $it" },
-                                    if (chRead) "Lido" else null
                                 ).joinToString(" · ")
                             }
                             GroupedRow(
                                 title = ch.title,
                                 subtitle = chSubtitle,
-                                value = if (currentProgress?.chapterId == ch.id) "Lendo" else null,
+                                muted = chRead,
+                                value = when {
+                                    chRead -> if (pt) "Lido" else "Read"
+                                    position != null && (position > 0 || (currentProgress?.chapterId == ch.id &&
+                                        currentProgress.updatedAt >= (savedChapter?.updatedAt ?: 0L))) ->
+                                        if (pt) "Lendo · Pág. ${position + 1}" else "Reading · p. ${position + 1}"
+                                    else -> null
+                                },
+                                leading = {
+                                    androidx.compose.material3.IconButton(onClick = {
+                                        scope.launch {
+                                            container.database.unitStateDao().upsert(
+                                                UnitStateEntity(mediaId, ch.id, completed = !chRead,
+                                                    position = if (chRead) 0L else position ?: 0L)
+                                            )
+                                        }
+                                    }) {
+                                        Icon(
+                                            if (chRead) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                            if (chRead) {
+                                                if (pt) "Marcar como não lido" else "Mark unread"
+                                            } else if (pt) "Marcar como lido" else "Mark read",
+                                            tint = if (chRead) palette.labelSecondary else palette.accentText,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                },
                                 trailing = if (ch.sourceKind != "local-cbz") {
                                     {
                                         DownloadUnitButton(

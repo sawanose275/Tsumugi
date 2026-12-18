@@ -89,7 +89,8 @@ internal fun Discovery(c: TsumugiContainer, raw: String, setQuery: (String)->Uni
                     api.searchMal(text,manga)
                 })
             }
-        }.sortedByDescending { it.id in stars }
+        }.sortedWith(compareByDescending<SearchTarget> { it.id in stars }
+            .thenBy { it.id.startsWith("ext") })
     }
     LaunchedEffect(q, term, remote, local, refresh) {
         if (local != 0 || q.length < 2) return@LaunchedEffect
@@ -116,7 +117,7 @@ internal fun Discovery(c: TsumugiContainer, raw: String, setQuery: (String)->Uni
                 delay(350)
                 gate.withPermit {
                     try {
-                        val list = withTimeoutOrNull(20000) {
+                        val list = withTimeoutOrNull(if (t.id.startsWith("ext")) 45_000L else 20_000L) {
                             val partial = mutableListOf<CatalogItem>()
                             val emit: suspend (CatalogItem)->Unit = { item ->
                                 withContext(Dispatchers.Main) { partial.add(item); publish(partial) }
@@ -125,7 +126,7 @@ internal fun Discovery(c: TsumugiContainer, raw: String, setQuery: (String)->Uni
                             if (first.isEmpty() && t.id.startsWith("ext")) {
                                 if (waiting.keys.any { it.startsWith("anilist") }) delay(450)
                                 val alias = (hits.values.flatten().map { it.item } + cached).firstOrNull { work ->
-                                    (work.alternateTitles + work.title).any { folded(it).startsWith(folded(term)) }
+                                    work.type == t.mediaType && (work.alternateTitles + work.title).any { folded(it) == folded(term) }
                                 }?.let { (it.alternateTitles + it.title).firstOrNull { name -> folded(name) != folded(term) } }
                                 val fallback = q.takeIf { it != term } ?: alias
                                 if (fallback != null) t.fetchProgressive(fallback,emit) else first
@@ -292,7 +293,7 @@ internal fun Discovery(c: TsumugiContainer, raw: String, setQuery: (String)->Uni
                         if(local==0) TextButton({refresh++}) { Text(s.refresh) }
                     }
                     if(errors.isNotEmpty()) Text(s.loadError+" · "+remote.filter { errors.containsKey(it.id) }.map { it.title }.distinct().joinToString(),color=p.labelSecondary,style=TsumugiType.caption)
-                    if(groups.isEmpty() && waiting.isEmpty()) Text(s.noResults,color=p.label)
+                    if(groups.isEmpty() && waiting.isEmpty() && errors.isEmpty()) Text(s.noResults,color=p.label)
                 }
                 items(groups.chunked(cols)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {

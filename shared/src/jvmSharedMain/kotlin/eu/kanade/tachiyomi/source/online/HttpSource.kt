@@ -410,7 +410,7 @@ abstract class HttpSource : CatalogueSource {
 
     @OptIn(InternalCoroutinesApi::class)
     suspend fun getImage(page: Page, existingSize: Long = 0L): Response {
-        val call = client.newCachelessCallWithProgress(imageRequest(page), page, existingSize)
+        val call = client.newCachelessCallWithProgress(getImageRequest(page), page, existingSize)
         // The body is read after this returns, where cancelling the caller no longer reaches the call. Cancelling it
         // fails a read stalled on the connection, which otherwise only ends at the read timeout.
         currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) { if (it != null) call.cancel() }
@@ -431,7 +431,9 @@ abstract class HttpSource : CatalogueSource {
      * Public bridge used by Tsumugi's image loader & download manager so extension-specific
      * headers, request tags, and OkHttp interceptors (e.g. XOR decryption / descrambling) run identically to Mihon.
      */
-    fun buildImageRequest(page: Page): Request = imageRequest(page)
+    open fun getImageRequest(page: Page): Request = imageRequest(page)
+
+    fun buildImageRequest(page: Page): Request = getImageRequest(page)
 
     /**
      * Returns the request for getting the music of [Page.musicKey], called right before it's played or

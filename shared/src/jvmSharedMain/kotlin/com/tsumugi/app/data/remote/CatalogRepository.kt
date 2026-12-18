@@ -2294,6 +2294,28 @@ class CatalogRepository(private val http: OkHttpClient) {
     // -------------------------------------------------------------------------
     // 9. SEARCH ALL
     // -------------------------------------------------------------------------
+    internal suspend fun searchAddon(
+        stremioService: StremioService, addon: ExtensionEntity, query: String, scope: String
+    ): List<CatalogItem> {
+        val catalogs = addonCatalogsCache[addon.url] ?: stremioService.fetchAddonCatalogs(addon.url).also {
+            addonCatalogsCache[addon.url] = it
+        }
+        val hits = mutableListOf<CatalogItem>()
+        var failure: Exception? = null
+        for (catalog in catalogs.filter { it.acceptsSearch(scope) }) {
+            try {
+                hits += stremioService.fetchCatalogItems(addon.url, addon.name, catalog, search = query)
+                    .filter(::allowed)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                failure = error
+            }
+        }
+        if (hits.isEmpty()) failure?.let { throw it }
+        return hits.distinctBy { it.id }
+    }
+
     suspend fun searchAll(query: String): List<CatalogShelf> = coroutineScope {
         val q = query.trim()
         if (q.length < 2) return@coroutineScope emptyList()

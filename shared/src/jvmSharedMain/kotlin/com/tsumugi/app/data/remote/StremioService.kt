@@ -36,6 +36,10 @@ data class StremioCatalogDescriptor(
     val extras: List<CatalogExtra> = emptyList()
 )
 
+internal fun StremioCatalogDescriptor.acceptsSearch(scope: String): Boolean =
+    supportsSearch && extras.none { it.required } &&
+        (scope == "ALL" || type.equals(scope, ignoreCase = true))
+
 class StremioService(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 

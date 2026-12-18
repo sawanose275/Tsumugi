@@ -92,6 +92,7 @@ import com.tsumugi.app.ui.screens.LibraryScreen
 import com.tsumugi.app.ui.screens.MangaReaderScreen
 import com.tsumugi.app.ui.screens.SearchScreen
 import com.tsumugi.app.ui.screens.SettingsScreen
+import com.tsumugi.app.ui.screens.AboutScreen
 import com.tsumugi.app.ui.screens.UpdatesScreen
 import com.tsumugi.app.ui.theme.LocalTsumugiPalette
 import com.tsumugi.app.ui.theme.LocalTsumugiStrings
@@ -301,11 +302,15 @@ fun TsumugiAppShell(
                     composable("settings") {
                         SettingsScreen(
                             container = container,
+                            onOpenAbout = { navController.navigate("about") },
                             onBack = { navController.popBackStack() },
                             onOpenExtensions = { navController.navigate("extensions") },
                             onOpenDownloads = { navController.navigate("downloads") },
                             onOpenExplorer = { navController.navigate("explorer") }
                         )
+                    }
+                    composable("about") {
+                        AboutScreen(onBack = { navController.popBackStack() })
                     }
                     composable("search") {
                         SearchScreen(

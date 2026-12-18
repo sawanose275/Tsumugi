@@ -51,6 +51,8 @@ Sem a chave, o fluxo guarda apenas o artefato sem assinatura por dois dias e nã
 
 A execução usa o apksigner, verifica a assinatura e publica Tsumugi.apk e Tsumugi.apk.sha256 em uma release com tag android-N. O aplicativo consulta a release estável mais recente e ignora tags de outro formato. A verificação automática é feita ao abrir o aplicativo, com intervalo de seis horas após uma resposta válida. Em Configurações é possível desativá-la ou consultar imediatamente. O download usa o navegador e a instalação depende do usuário.
 
+Os avisos em segundo plano são opcionais. O WorkManager agenda verificações a cada seis horas com rede disponível, sujeitas às restrições de bateria do Android. Cada versão gera no máximo uma notificação. Ignorar uma versão suprime os avisos automáticos dela, mas a consulta manual ainda permite baixá-la.
+
 ## Dados
 
 Não publique keystores, arquivos de configuração locais ou backups pessoais. A pasta .local-test fica fora do controle de versão. Confira o conteúdo preparado com `git diff --cached --stat` antes de publicar.

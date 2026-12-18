@@ -163,6 +163,13 @@ fun SearchScreen(
                     )
                 )
             }
+            if (scopeFilter != "MANGA") {
+                activeStreamExtensions.filter { it.kind == ExtensionKind.STREMIO }.forEach { addon ->
+                    add(SearchTarget("addon-${addon.id}-$scopeFilter", addon.name, "Stremio", MediaType.VIDEO) { q, _ ->
+                        container.catalogRepo.searchAddon(container.stremioService, addon, q, scopeFilter)
+                    })
+                }
+            }
             if (scopeFilter == "ALL" || scopeFilter == "MANGA") {
                 val enabledManga = container.externalJarEngine.getEnabledSources()
                     .filter { !hideNsfw || it.contentType != org.koitharu.kotatsu.parsers.model.ContentType.HENTAI }

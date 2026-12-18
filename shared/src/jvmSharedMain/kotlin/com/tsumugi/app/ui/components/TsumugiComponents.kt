@@ -862,6 +862,7 @@ fun GroupedRow(
     destructive: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    muted: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val palette = LocalTsumugiPalette.current
@@ -894,7 +895,7 @@ fun GroupedRow(
                     text = title,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
                     style = TsumugiType.bodyMedium,
-                    color = if (destructive) palette.destructive else palette.label
+                    color = if (destructive) palette.destructive else if (muted) palette.labelSecondary else palette.label
                 )
                 if (!value.isNullOrBlank()) {
                     Text(value, modifier = Modifier.align(Alignment.CenterVertically),

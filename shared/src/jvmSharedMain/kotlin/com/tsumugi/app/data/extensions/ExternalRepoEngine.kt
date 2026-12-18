@@ -1072,7 +1072,7 @@ class ExternalRepoEngine(
     ): List<CatalogItem> = withContext(Dispatchers.IO) {
         val src = withTimeoutOrNull(25_000) {
             resolveAnimeSource(item) as? AnimeCatalogueSource
-        } ?: return@withContext emptyList()
+        } ?: error("Anime source unavailable")
         animeProbeSemaphore.withPermit {
             withTimeoutOrNull(14_000) {
                 try {
@@ -1323,7 +1323,7 @@ class ExternalRepoEngine(
     ): List<CatalogItem> = withContext(Dispatchers.IO) {
         val src = withTimeoutOrNull(25_000) {
             resolveMangaSource(item)
-        } ?: return@withContext emptyList()
+        } ?: error("Manga source unavailable")
         mangaProbeSemaphore.withPermit {
             withTimeoutOrNull(14_000) {
                 try {
@@ -1350,7 +1350,7 @@ class ExternalRepoEngine(
     ): List<MangaChapter> = withContext(Dispatchers.IO) {
         val src = withTimeoutOrNull(25_000) {
             resolveMangaSource(ext)
-        } ?: return@withContext emptyList()
+        } ?: error("Manga source unavailable")
         mangaProbeSemaphore.withPermit {
             withTimeoutOrNull(14_000) {
                 try {
@@ -1387,24 +1387,24 @@ class ExternalRepoEngine(
                     throw ce
                 } catch (t: Throwable) {
                     android.util.Log.e("TsumugiExtRepo", "Error fetching chapters · " + t.javaClass.simpleName)
-                    emptyList()
+                    throw java.io.IOException("Chapter lookup failed", t)
                 }
-            }.orEmpty()
+            } ?: throw java.net.SocketTimeoutException()
         }
     }
 
     suspend fun fetchMangaDetailsAndChapters(mediaId: String): Pair<CatalogItem?, List<MangaChapter>> =
         withContext(Dispatchers.IO) {
             try {
-                val (extKey, mangaUrl) = parseMediaId(mediaId) ?: return@withContext (null to emptyList())
-                val ext = findByKey(extKey) ?: return@withContext (null to emptyList())
-                val src = resolveMangaSource(ext) ?: return@withContext (null to emptyList())
+                val (extKey, mangaUrl) = requireNotNull(parseMediaId(mediaId))
+                val ext = requireNotNull(findByKey(extKey))
+                val src = requireNotNull(resolveMangaSource(ext))
                 val stub = cachedMangas[mediaId] ?: SManga.create().apply { url = mangaUrl; title = "" }
                 val update = src.getMangaUpdate(stub, emptyList(), fetchDetails = true, fetchChapters = true)
                 val details = runCatching { update.manga() }.getOrDefault(stub).apply {
                     if (runCatching { url }.getOrDefault("").isBlank()) url = mangaUrl
                 }
-                val chapters = runCatching { update.chapters() }.getOrDefault(emptyList())
+                val chapters = update.chapters()
                 val mapped = chapters.map { ch ->
                     val chId = "ext-ch|${ext.key}|${encodeUrl(ch.url)}"
                     cachedChapters[chId] = ch
@@ -1426,7 +1426,7 @@ class ExternalRepoEngine(
                 throw ce
             } catch (t: Throwable) {
                 android.util.Log.e("TsumugiExtRepo", "Error fetching manga details · " + t.javaClass.simpleName)
-                null to emptyList()
+                throw java.io.IOException("Chapter lookup failed", t)
             }
         }
 
@@ -1452,7 +1452,7 @@ class ExternalRepoEngine(
                 .orEmpty()
 
             if (cachedPages.size > 1500) cachedPages.clear()
-            pages.mapIndexedNotNull { idx, page ->
+            pages.mapIndexed { idx, page ->
                 val imgUrl = page.imageUrl?.takeIf { it.isNotBlank() } ?:
                     try {
                         httpSrc?.getImageUrl(page)?.takeIf { it.isNotBlank() }
@@ -1460,7 +1460,7 @@ class ExternalRepoEngine(
                         throw ce
                     } catch (_: Exception) {
                         null
-                    } ?: return@mapIndexedNotNull null
+                    } ?: throw PageLoadFailure()
                 val resolvedPage = if (page.imageUrl.isNullOrBlank()) {
                     Page(idx, page.url, imgUrl)
                 } else {
@@ -1472,7 +1472,15 @@ class ExternalRepoEngine(
                     put(HEADER_EXT_KEY, ext.key)
                     put(HEADER_PAGE_KEY, pageKey)
                 }
-                MangaPage(index = idx, url = imgUrl, headers = pageHeaders)
+                val address = pageAddress(imgUrl, httpSrc?.baseUrl) {
+                    try {
+                        httpSrc?.buildImageRequest(resolvedPage)?.url?.toString()
+                    } catch (_: IllegalArgumentException) {
+                        // Legacy HttpSource implementations expect an absolute URL.
+                        null
+                    }
+                }
+                MangaPage(index = idx, url = address, headers = pageHeaders)
             }.ifEmpty { throw PageLoadFailure() }
         } catch (ce: kotlinx.coroutines.CancellationException) {
             throw ce
