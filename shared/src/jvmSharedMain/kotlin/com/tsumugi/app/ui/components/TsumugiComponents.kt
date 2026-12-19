@@ -384,11 +384,13 @@ fun OrganicScreenHeader(
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
     verticalPadding: androidx.compose.ui.unit.Dp = 6.dp,
+    titleStyle: androidx.compose.ui.text.TextStyle = TsumugiType.largeTitle,
+    actionSpacing: androidx.compose.ui.unit.Dp = TsumugiSpacing.small,
     actions: @Composable () -> Unit = {}
 ) {
     val palette = LocalTsumugiPalette.current
     val measure = androidx.compose.ui.text.rememberTextMeasurer()
-    val titleWidth = measure.measure(title, TsumugiType.largeTitle, softWrap = false).size.width
+    val titleWidth = measure.measure(title, titleStyle, softWrap = false).size.width
     androidx.compose.ui.layout.Layout(
         modifier = modifier.fillMaxWidth().padding(vertical = verticalPadding),
         content = {
@@ -398,13 +400,13 @@ fun OrganicScreenHeader(
                     Spacer(Modifier.width(TsumugiSpacing.small))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = TsumugiType.largeTitle, color = palette.label)
+                    Text(title, style = titleStyle, color = palette.label)
                     if (!subtitle.isNullOrBlank()) {
                         Text(subtitle, style = TsumugiType.subhead, color = palette.labelSecondary)
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(TsumugiSpacing.small),
+            Row(horizontalArrangement = Arrangement.spacedBy(actionSpacing),
                 verticalAlignment = Alignment.CenterVertically) { actions() }
         }
     ) { children, constraints ->

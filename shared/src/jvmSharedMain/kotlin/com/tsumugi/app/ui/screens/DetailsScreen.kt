@@ -52,7 +52,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
@@ -129,7 +129,6 @@ internal class DetailsScreenViewModel : ViewModel() {
     var initializedMediaId: String? = null
     val listAnchor = ScrollAnchor()
     val seasonsScrollAnchor = PixelScrollAnchor()
-    val sourcesScrollAnchor = PixelScrollAnchor()
     var synopsisExpanded by mutableStateOf(false)
     var relatedItems by mutableStateOf<List<CatalogItem>>(emptyList())
     var relatedLoadedKey by mutableStateOf<String?>(null)
@@ -171,7 +170,6 @@ fun DetailsScreen(
         vm.initializedMediaId = mediaId
         vm.listAnchor.reset()
         vm.seasonsScrollAnchor.value = 0
-        vm.sourcesScrollAnchor.value = 0
         vm.synopsisExpanded = false
         vm.relatedItems = emptyList()
         vm.relatedLoadedKey = null
@@ -209,8 +207,8 @@ fun DetailsScreen(
     val downloadsByUnit = remember(allDownloads, mediaId) {
         allDownloads.associateBy { it.unitId }
     }
-    val completedUnitIds = remember(unitStates) {
-        unitStates.filter { it.completed }.map { it.unitId }.toSet()
+    val completedUnitIds = remember(unitStates, currentProgress) {
+        completedUnits(unitStates, currentProgress)
     }
     val statesByChapter = remember(unitStates) { unitStates.associateBy { it.unitId } }
     var downloadFeedback by remember { mutableStateOf<String?>(null) }
@@ -220,14 +218,12 @@ fun DetailsScreen(
     var showMangaDownloadMenu by remember { mutableStateOf(false) }
     val requestNotifPermissionIfNeeded = rememberPlatformNotificationAction {}
     val synopsisExpanded = vm.synopsisExpanded
-    var showCollectionsSheet by remember { mutableStateOf(false) }
-    var newCollectionName by remember { mutableStateOf("") }
+    var confirmRemoval by remember(mediaId) { mutableStateOf(false) }
+    var showCollectionsSheet by remember(mediaId) { mutableStateOf(false) }
+    var newCollectionName by remember(mediaId) { mutableStateOf("") }
 
     val assignedCategoryIds = remember(categoryLinks, mediaId) {
         categoryLinks.map { it.categoryId }.toSet()
-    }
-    val assignedCategories = remember(categories, assignedCategoryIds) {
-        categories.filter { it.id in assignedCategoryIds }
     }
 
     val cachedCatalog = remember(mediaId) { container.catalogRepo.getCachedItem(mediaId) } ?: vm.fetchedCatalog
@@ -1137,14 +1133,9 @@ fun DetailsScreen(
             if (!video && !reread && showProgress && currentProgress != null && currentProgress.chapterId == target?.id && currentProgress.duration > 0) {
                 add(if (ptBr) "Pág. ${currentProgress.position + 1} de ${currentProgress.duration}" else currentProgress.unitLabel)
             }
-            if (readCount > 0) add(if (ptBr) if (readCount == 1) "1 lido" else "$readCount lidos" else "$readCount ${s.readTab.lowercase()}")
-            target?.sourceName?.takeIf { it.isNotBlank() }?.let { add(it) }
-        }
-        if (isEmpty()) {
-            add(kind)
-            (cachedCatalog?.rating ?: videoMeta?.rating ?: libraryItem?.rating)?.let { add("★ $it") }
         }
     }.joinToString("    ·    ")
+    val rating = if (status.isBlank()) cachedCatalog?.rating ?: videoMeta?.rating ?: libraryItem?.rating else null
     val action = when {
         video -> if (showProgress) s.continueWatching else s.watch
         loadingChapters && target == null -> s.loadingChapters
@@ -1161,12 +1152,13 @@ fun DetailsScreen(
         ShelfBar(title.takeIf { scrolled }, libraryItem != null, onBack) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             scope.launch {
-                if (libraryItem != null) container.removeFavorites(listOf(mediaId)) else saveTitle()
+                if (libraryItem == null) saveTitle()
+                showCollectionsSheet = true
             }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "shelf") {
-                ShelfHeader(title, poster ?: backdropUrl, relatedItems, metadata, status, action, video,
+                ShelfHeader(title, poster ?: backdropUrl, relatedItems, metadata, status.ifBlank { kind }, rating?.toString(), action, video,
                     if (!video) s.chapters else if (seasons.isNotEmpty()) s.episodes else s.synopsis,
                     { showCover = true }, onOpenDetails, start = {
                         if (video) {
@@ -1178,48 +1170,17 @@ fun DetailsScreen(
                         } else if (target != null) openMangaChapter(target)
                         else if (!loadingChapters) onOpenExtensions()
                     }, jump = {
-                        scope.launch { listState.animateScrollToItem(if (video && seasons.isEmpty()) 2 else 3) }
+                        scope.launch { listState.animateScrollToItem(if (video && seasons.isEmpty()) 1 else 2) }
                     })
             }
-            item(key = "related") {
-                if (catalogs.isNotEmpty() && libraryItem?.source != "local-cbz") {
-                    RelatedShelf(catalogs, catalog, catalogLabel, relatedItems, relatedLoading, relatedError,
-                        { preferredCatalog = it }, { showRelated = true }, { relatedVersion++ }, onOpenDetails, malLink)
-                }
-            }
             item(key = "summary") {
-                ShelfSummary(summarySubtitle, description, synopsisExpanded, { vm.synopsisExpanded = !vm.synopsisExpanded }) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    scope.launch {
-                        if (libraryItem == null) saveTitle()
-                        showCollectionsSheet = true
-                    }
-                }
-            }
-
-            // Quick assigned collection chips (when user has organized this title)
-            if (assignedCategories.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        assignedCategories.forEach { cat ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.accentSoft)
-                                    .clickable { showCollectionsSheet = true }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text(cat.name, style = TsumugiType.caption, color = palette.accent)
-                            }
-                        }
-                    }
-                }
+                ShelfSummary(
+                    summarySubtitle, remember(description) { synopsisText(description) }, synopsisExpanded,
+                    toggle = { vm.synopsisExpanded = !vm.synopsisExpanded },
+                    onSimilar = if (catalogs.isNotEmpty() && libraryItem?.source != "local-cbz") {
+                        { showRelated = true }
+                    } else null
+                )
             }
 
             // Video Episodes
@@ -1451,36 +1412,93 @@ fun DetailsScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        ChapterToolbar(
+                            count = chapterRows.size.takeUnless { loadingChapters },
+                            sources = if (isDirectManga) emptyList() else sourcesWithChapters,
+                            selected = activeMangaSourceKey,
+                            sourceCount = { chaptersBySource[it]?.count ?: 0 },
+                            select = { vm.manualSource = true; vm.activeMangaSourceKey = it },
+                            ascending = chaptersAscending,
+                            sort = { vm.chaptersAscending = !vm.chaptersAscending },
+                            checking = probingRemaining > 0 && filteredChapters.isNotEmpty()
                         ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                Column {
-                                    SectionHeader(title = s.chapters, count = chapterRows.size.takeUnless { loadingChapters })
-                                    if (chapterRows.isNotEmpty()) Text(
-                                        if (s.code == "pt") "${if (readCount == 1) "1 lido" else "$readCount lidos"} · ${if (chapterRows.size - readCount == 1) "1 não lido" else "${chapterRows.size - readCount} não lidos"}"
-                                        else "$readCount read · ${chapterRows.size - readCount} unread",
-                                        style = TsumugiType.caption, color = palette.labelSecondary
-                                    )
+                            if (!loadingChapters && libraryItem?.source != "local-cbz") {
+                                val unreadAsc = remember(filteredChapters, completedUnitIds) {
+                                    chaptersInOrder.filter { it.id !in completedUnitIds }
                                 }
-                            }
-                            if (probingRemaining > 0 && filteredChapters.isNotEmpty()) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(12.dp),
-                                        strokeWidth = 1.6.dp,
-                                        color = palette.labelTertiary
-                                    )
-                                    Text(
-                                        text = "Verificando fontes...",
-                                        style = TsumugiType.caption,
-                                        color = palette.labelTertiary
-                                    )
+                                if (unreadAsc.isNotEmpty()) Box {
+                                    androidx.compose.material3.IconButton(
+                                        onClick = { showMangaDownloadMenu = true },
+                                        modifier = Modifier.size(42.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Download, s.download, Modifier.size(20.dp), tint = palette.labelSecondary)
+                                    }
+                                    DropdownMenu(
+                                        expanded = showMangaDownloadMenu,
+                                        onDismissRequest = { showMangaDownloadMenu = false },
+                                        containerColor = palette.surfaceElevated,
+                                        shape = RoundedCornerShape(TsumugiRadius.md)
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = if (s.code == "pt") "Próximos 5 capítulos" else "Next 5 chapters",
+                                                    style = TsumugiType.bodyMedium,
+                                                    color = palette.label
+                                                )
+                                            },
+                                            onClick = {
+                                                showMangaDownloadMenu = false
+                                                requestNotifPermissionIfNeeded()
+                                                val next5 = unreadAsc.take(5)
+                                                if (next5.isNotEmpty()) {
+                                                    scope.launch {
+                                                        container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, next5)
+                                                        downloadFeedback = null
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        if (unreadAsc.size > 5) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = if (s.code == "pt") "Próximos 10 capítulos" else "Next 10 chapters",
+                                                        style = TsumugiType.bodyMedium,
+                                                        color = palette.label
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showMangaDownloadMenu = false
+                                                    requestNotifPermissionIfNeeded()
+                                                    val next10 = unreadAsc.take(10)
+                                                    if (next10.isNotEmpty()) {
+                                                        scope.launch {
+                                                            container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, next10)
+                                                            downloadFeedback = null
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = if (s.code == "pt") "Todos não lidos (${unreadAsc.size})" else "All unread (${unreadAsc.size})",
+                                                    style = TsumugiType.bodyMedium,
+                                                    color = palette.label
+                                                )
+                                            },
+                                            onClick = {
+                                                showMangaDownloadMenu = false
+                                                requestNotifPermissionIfNeeded()
+                                                scope.launch {
+                                                    container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, unreadAsc)
+                                                    downloadFeedback = null
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1509,30 +1527,6 @@ fun DetailsScreen(
                                         } finally { refreshingSources = false }
                                     }
                                 }) { Text(if (refreshingSources) "…" else if (ptBr) "Atualizar fontes e tentar novamente" else "Refresh sources and retry") }
-                            }
-                        }
-                        if (!isDirectManga && sourcesWithChapters.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberRestorableScrollState(vm.sourcesScrollAnchor)),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                sourcesWithChapters.forEach { (srcKey, srcTitle) ->
-                                    val active = activeMangaSourceKey == srcKey
-                                    val count = chaptersBySource[srcKey]?.count ?: 0
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(if (active) palette.accent else palette.surface)
-                                            .clickable { vm.manualSource = true; vm.activeMangaSourceKey = srcKey }
-                                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                                    ) {
-                                        Text(
-                                            text = "$srcTitle · $count",
-                                            style = TsumugiType.caption,
-                                            color = if (active) palette.accentText else palette.labelSecondary
-                                        )
-                                    }
-                                }
                             }
                         }
                         if (loadingChapters) {
@@ -1576,152 +1570,12 @@ fun DetailsScreen(
                                 )
                             }
                         } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(if (chaptersAscending) palette.accentSoft else palette.surface)
-                                            .clickable {
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                vm.chaptersAscending = !vm.chaptersAscending
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = if (s.code == "pt") {
-                                                if (chaptersAscending) "Mais antigos ↑" else "Mais novos ↓"
-                                            } else {
-                                                if (chaptersAscending) "Oldest ↑" else "Newest ↓"
-                                            },
-                                            style = TsumugiType.caption,
-                                            color = if (chaptersAscending) palette.accent else palette.label
-                                        )
-                                    }
-                                    if (chapterGuide.editions.size > chapterGuide.count) {
-                                        com.tsumugi.app.ui.components.TsumugiFilterPill(
-                                            label = s.chapterEditions + " · " + chapterGuide.editions.size,
-                                            selected = showEditions,
-                                            onClick = { showEditions = !showEditions }
-                                        )
-                                    }
-                                }
-                                if (libraryItem?.source != "local-cbz") {
-                                    val unreadAsc = remember(filteredChapters, completedUnitIds) {
-                                        chaptersInOrder.filter { it.id !in completedUnitIds }
-                                    }
-                                    if (unreadAsc.isNotEmpty()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Box {
-                                            Row(
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .background(palette.accent)
-                                                    .clickable {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        showMangaDownloadMenu = true
-                                                    }
-                                                    .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Download,
-                                                    contentDescription = null,
-                                                    tint = palette.accentText,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = s.download,
-                                                    style = TsumugiType.caption,
-                                                    color = palette.accentText
-                                                )
-                                                Icon(
-                                                    Icons.Outlined.ArrowDropDown,
-                                                    contentDescription = null,
-                                                    tint = palette.accentText,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = showMangaDownloadMenu,
-                                                onDismissRequest = { showMangaDownloadMenu = false },
-                                                containerColor = palette.surfaceElevated,
-                                                shape = RoundedCornerShape(TsumugiRadius.md)
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            text = if (s.code == "pt") "Próximos 5 capítulos" else "Next 5 chapters",
-                                                            style = TsumugiType.bodyMedium,
-                                                            color = palette.label
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        showMangaDownloadMenu = false
-                                                        requestNotifPermissionIfNeeded()
-                                                        val next5 = unreadAsc.take(5)
-                                                        if (next5.isNotEmpty()) {
-                                                            scope.launch {
-                                                                container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, next5)
-                                                                downloadFeedback = null
-                                                            }
-                                                        }
-                                                    }
-                                                )
-                                                if (unreadAsc.size > 5) {
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                text = if (s.code == "pt") "Próximos 10 capítulos" else "Next 10 chapters",
-                                                                style = TsumugiType.bodyMedium,
-                                                                color = palette.label
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            showMangaDownloadMenu = false
-                                                            requestNotifPermissionIfNeeded()
-                                                            val next10 = unreadAsc.take(10)
-                                                            if (next10.isNotEmpty()) {
-                                                                scope.launch {
-                                                                    container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, next10)
-                                                                    downloadFeedback = null
-                                                                }
-                                                            }
-                                                        }
-                                                    )
-                                                }
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            text = if (s.code == "pt") "Todos não lidos (${unreadAsc.size})" else "All unread (${unreadAsc.size})",
-                                                            style = TsumugiType.bodyMedium,
-                                                            color = palette.label
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        showMangaDownloadMenu = false
-                                                        requestNotifPermissionIfNeeded()
-                                                        scope.launch {
-                                                            container.downloadManager.enqueueMangaChapters(mediaId, title, coverUrl, unreadAsc)
-                                                            downloadFeedback = null
-                                                        }
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                            if (chapterGuide.editions.size > chapterGuide.count) {
+                                com.tsumugi.app.ui.components.TsumugiFilterPill(
+                                    label = s.chapterEditions + " · " + chapterGuide.editions.size,
+                                    selected = showEditions,
+                                    onClick = { showEditions = !showEditions }
+                                )
                             }
                             if (!downloadFeedback.isNullOrBlank()) {
                                 Text(downloadFeedback!!, style = TsumugiType.caption, color = palette.accent)
@@ -1746,117 +1600,50 @@ fun DetailsScreen(
                         val chDl = downloadsByUnit[ch.id]
                         val chRead = ch.id in completedUnitIds
                         val savedChapter = statesByChapter[ch.id]
-                        val position = savedChapter?.position ?: currentProgress?.takeIf { it.chapterId == ch.id }?.position
-                        val pt = s.code == "pt"
-                        val reading = !chRead && position != null && (position > 0 ||
-                            (currentProgress?.chapterId == ch.id && currentProgress.updatedAt >= (savedChapter?.updatedAt ?: 0L)))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .clip(shape)
-                                .background(if (reading) palette.activeRow else palette.surface)
-                        ) {
+                        val page = if (chRead) null else currentReadingPage(ch.id, savedChapter, currentProgress)
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape).background(palette.surface)) {
                             if (idx > 0) GroupedDivider()
-                            val chSubtitle = if (chDl?.status == DownloadStatus.RUNNING) {
-                                "${s.downloading} · ${chDl.progress}%"
-                            } else if (chDl?.status == DownloadStatus.QUEUED) {
-                                s.queue
-                            } else {
-                                listOfNotNull(
-                                    ch.sourceName,
-                                    ch.language?.uppercase(),
-                                    ch.scanlator,
-                                    ch.pagesCount?.let { "${s.page} · $it" },
-                                ).joinToString(" · ")
-                            }
-                            GroupedRow(
+                            ChapterLine(
                                 title = ch.title,
-                                subtitle = listOfNotNull(
-                                    if (reading) "${s.page} ${(position ?: 0L) + 1}" else null,
-                                    chSubtitle.takeIf { it.isNotBlank() }
-                                ).joinToString(" · "),
-                                muted = chRead,
-                                value = when {
-                                    chRead -> if (pt) "Lido" else "Read"
-                                    reading -> if (pt) "Lendo" else "Reading"
-                                    else -> null
-                                },
-                                leading = {
-                                    androidx.compose.material3.IconButton(modifier = Modifier.size(28.dp), onClick = {
-                                        scope.launch {
-                                            container.database.unitStateDao().upsert(
-                                                UnitStateEntity(mediaId, ch.id, completed = !chRead,
-                                                    position = if (chRead) 0L else position ?: 0L)
-                                            )
-                                        }
-                                    }) {
-                                        val action = if (chRead) {
-                                            if (pt) "Marcar como não lido" else "Mark unread"
-                                        } else if (pt) "Marcar como lido" else "Mark read"
-                                        if (chRead || reading) {
-                                            Icon(if (chRead) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.MenuBook,
-                                                action, tint = if (reading) palette.accent else palette.completed,
-                                                modifier = Modifier.size(17.dp))
-                                        } else {
-                                            Box(Modifier.size(8.dp).background(palette.accent, CircleShape)
-                                                .semantics { contentDescription = action })
-                                        }
-                                    }
-                                },
-                                trailing = if (ch.sourceKind != "local-cbz") {
-                                    {
-                                        DownloadUnitButton(
-                                            status = chDl?.status,
-                                            progress = chDl?.progress ?: 0,
-                                            busy = false,
-                                            contentDescription = s.download,
-                                            onStart = {
-                                                requestNotifPermissionIfNeeded()
-                                                scope.launch {
-                                                    container.downloadManager.enqueueMangaChapter(mediaId, title, coverUrl, ch)
-                                                    downloadFeedback = null
-                                                }
-                                            },
-                                            onPause = { chDl?.let { container.downloadManager.pause(it.id) } },
-                                            onResume = {
-                                                requestNotifPermissionIfNeeded()
-                                                chDl?.let { container.downloadManager.resume(it.id) }
-                                            },
-                                            onCompletedTap = {
-                                                chDl?.let { pendingDeleteDownload = it.id to it.unitLabel }
-                                            }
+                                edition = if (showEditions) listOfNotNull(ch.language?.uppercase(), ch.scanlator)
+                                    .joinToString(" · ") else null,
+                                read = chRead,
+                                page = page,
+                                toggle = {
+                                    scope.launch {
+                                        container.database.unitStateDao().upsert(
+                                            UnitStateEntity(mediaId, ch.id, completed = !chRead,
+                                                position = if (chRead) 0L else savedChapter?.position ?: 0L)
                                         )
                                     }
-                                } else null,
-                                showChevron = false,
-                                onClick = { openMangaChapter(ch) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Library Categories & Remove
-            if (libraryItem != null) {
-                item {
-                    GroupedCard(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp)) {
-                        GroupedRow(
-                            title = s.collectionsLabel,
-                            subtitle = if (assignedCategories.isEmpty()) s.add else assignedCategories.joinToString(" · ") { it.name },
-                            icon = Icons.AutoMirrored.Outlined.Label,
-                            showChevron = true,
-                            onClick = { showCollectionsSheet = true }
-                        )
-                        GroupedDivider()
-                        GroupedRow(
-                            title = s.removeLibrary,
-                            icon = Icons.Outlined.DeleteOutline,
-                            destructive = true,
-                            onClick = {
-                                scope.launch { container.removeFavorites(listOf(mediaId)) }
+                                },
+                                open = { openMangaChapter(ch) }
+                            ) {
+                                if (ch.sourceKind != "local-cbz") {
+                                    DownloadUnitButton(
+                                        status = chDl?.status,
+                                        progress = chDl?.progress ?: 0,
+                                        busy = false,
+                                        contentDescription = s.download,
+                                        onStart = {
+                                            requestNotifPermissionIfNeeded()
+                                            scope.launch {
+                                                container.downloadManager.enqueueMangaChapter(mediaId, title, coverUrl, ch)
+                                                downloadFeedback = null
+                                            }
+                                        },
+                                        onPause = { chDl?.let { container.downloadManager.pause(it.id) } },
+                                        onResume = {
+                                            requestNotifPermissionIfNeeded()
+                                            chDl?.let { container.downloadManager.resume(it.id) }
+                                        },
+                                        onCompletedTap = {
+                                            chDl?.let { pendingDeleteDownload = it.id to it.unitLabel }
+                                        }
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -1998,6 +1785,7 @@ fun DetailsScreen(
     if (showCollectionsSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCollectionsSheet = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = palette.surface,
             contentColor = palette.label
         ) {
@@ -2005,10 +1793,11 @@ fun DetailsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = TsumugiSpacing.sheet, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(s.collectionsLabel, style = TsumugiType.headline, color = palette.label)
+                Text(s.collectionsLabel, style = TsumugiType.section, color = palette.label)
                 if (categories.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         categories.forEach { cat ->
@@ -2031,6 +1820,7 @@ fun DetailsScreen(
                             ) {
                                 Text(
                                     text = cat.name,
+                                    modifier = Modifier.weight(1f),
                                     style = TsumugiType.bodyMedium,
                                     color = if (isAssigned) palette.accent else palette.label
                                 )
@@ -2081,9 +1871,30 @@ fun DetailsScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { confirmRemoval = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(s.removeLibrary, color = palette.destructive)
+                }
             }
         }
+    }
+
+    if (confirmRemoval) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoval = false },
+            containerColor = palette.surface,
+            title = { Text(s.removeLibrary, style = TsumugiType.headline, color = palette.label) },
+            text = { Text(title, color = palette.labelSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemoval = false
+                    showCollectionsSheet = false
+                    scope.launch { container.removeFavorites(listOf(mediaId)) }
+                }) { Text(s.remove, color = palette.destructive) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemoval = false }) { Text(s.cancel, color = palette.labelSecondary) }
+            }
+        )
     }
 
     pendingDeleteDownload?.let { (dlId, dlLabel) ->
@@ -2261,7 +2072,6 @@ private fun DownloadUnitButton(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(palette.surfaceElevated)
                     .clickable {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onStart()

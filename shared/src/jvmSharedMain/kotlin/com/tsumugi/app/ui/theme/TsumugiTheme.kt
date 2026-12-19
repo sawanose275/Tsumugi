@@ -615,70 +615,68 @@ fun tsumugiSwitchColors(): androidx.compose.material3.SwitchColors {
     )
 }
 
-object TsumugiType {
-    private val sans = FontFamily.SansSerif
+internal expect val dmSans: FontFamily
+internal expect val newsreader: FontFamily
 
-    val display = TextStyle(
-        fontFamily = sans,
-        fontSize = 30.sp,
-        lineHeight = 35.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp
-    )
+object TsumugiType {
+
     val largeTitle = TextStyle(
-        fontFamily = sans,
-        fontSize = 28.sp,
-        lineHeight = 33.sp,
-        fontWeight = FontWeight.Bold,
+        fontFamily = newsreader,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.65).sp
     )
+    val display = largeTitle.copy(fontSize = 32.sp, lineHeight = 39.sp, letterSpacing = (-1).sp)
+    val section = largeTitle.copy(fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp)
     val headline = TextStyle(
-        fontFamily = sans,
+        fontFamily = dmSans,
         fontSize = 18.sp,
         lineHeight = 24.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.3).sp
     )
     val body = TextStyle(
-        fontFamily = sans,
+        fontFamily = dmSans,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.Normal
     )
     val bodyMedium = TextStyle(
-        fontFamily = sans,
+        fontFamily = dmSans,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.Medium
     )
+    val coverTitle = bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp)
     val subhead = TextStyle(
-        fontFamily = sans,
-        fontSize = 13.sp,
+        fontFamily = dmSans,
+        fontSize = 14.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Normal
     )
     val subheadMedium = TextStyle(
-        fontFamily = sans,
-        fontSize = 13.sp,
+        fontFamily = dmSans,
+        fontSize = 14.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.SemiBold
     )
     val caption = TextStyle(
-        fontFamily = sans,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontFamily = dmSans,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.Medium
     )
     val micro = TextStyle(
-        fontFamily = sans,
-        fontSize = 11.sp,
+        fontFamily = dmSans,
+        fontSize = 12.sp,
         lineHeight = 15.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.7.sp
     )
     val overline = TextStyle(
-        fontFamily = sans,
-        fontSize = 11.sp,
+        fontFamily = dmSans,
+        fontSize = 12.sp,
         lineHeight = 15.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.9.sp
@@ -740,6 +738,9 @@ fun TsumugiTheme(
                 extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(TsumugiRadius.lg)
             ),
             typography = Typography(
+                displayLarge = TsumugiType.display,
+                displayMedium = TsumugiType.display,
+                displaySmall = TsumugiType.display,
                 headlineLarge = TsumugiType.largeTitle,
                 headlineMedium = TsumugiType.largeTitle,
                 headlineSmall = TsumugiType.headline,

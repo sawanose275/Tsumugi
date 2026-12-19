@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.tsumugi.app.TsumugiContainer
 import com.tsumugi.app.data.local.CoverFiles
@@ -67,9 +68,11 @@ import com.tsumugi.app.data.workers.LibraryUpdateManager
 import com.tsumugi.app.ui.components.GroupedDivider
 import com.tsumugi.app.ui.components.OrganicIconButton
 import com.tsumugi.app.ui.components.OrganicScreenHeader
-import com.tsumugi.app.ui.components.QuietEmptyState
+import com.tsumugi.app.ui.components.ShelfEmptyState
+import com.tsumugi.app.ui.components.ShelfSection
+import com.tsumugi.app.ui.components.ShelfFilters
+import com.tsumugi.app.ui.components.TsumugiProgressBar
 import com.tsumugi.app.ui.components.SearchBarField
-import com.tsumugi.app.ui.components.SlidingSegmentedControl
 import com.tsumugi.app.ui.components.mediaTypeIcon
 import com.tsumugi.app.ui.rememberRestorableLazyListState
 import com.tsumugi.app.ui.theme.TsumugiRadius
@@ -119,54 +122,15 @@ private fun formatDayHeader(
     }
 }
 
-private fun formatHistorySubtitle(entry: HistoryEntity, timeOnly: String): String {
-    val raw = entry.unitLabel.removePrefix("${entry.title} · ").trim().ifBlank { entry.unitLabel.trim() }
-    val finished = entry.percent >= 90
-    if (entry.mediaType == MediaType.MANGA) {
-        val pageMarker = " · Pág. "
-        return if (raw.contains(pageMarker)) {
-            val chapterPart = raw.substringBefore(pageMarker).trim()
-            val pageCurrent = raw.substringAfter(pageMarker).substringBefore("/").trim()
-            if (finished || pageCurrent.isBlank()) {
-                "$chapterPart - $timeOnly"
-            } else {
-                "$chapterPart - $timeOnly · Pág. $pageCurrent"
-            }
-        } else {
-            if (raw.isNotBlank()) "$raw - $timeOnly" else timeOnly
-        }
-    }
-    // Video (Movie / Series / Anime)
-    if (raw.contains(" / ")) {
-        val beforeSlash = raw.substringBefore(" / ").trim()
-        val hasEpisodePrefix = beforeSlash.contains(" · ")
-        if (hasEpisodePrefix) {
-            val epPart = beforeSlash.substringBeforeLast(" · ").trim()
-            val posPart = beforeSlash.substringAfterLast(" · ").trim()
-            return if (finished || posPart.isBlank()) {
-                "$epPart - $timeOnly"
-            } else {
-                "$epPart - $timeOnly · $posPart"
-            }
-        }
-        return if (finished) timeOnly else "$beforeSlash - $timeOnly"
-    }
-    return if (raw.isNotBlank() && !raw.equals(entry.title, ignoreCase = true)) {
-        "$raw - $timeOnly"
+internal fun historyDetail(entry: HistoryEntity): String {
+    val label = entry.unitLabel.removePrefix("${entry.title} · ").trim()
+    if (label.equals(entry.title, ignoreCase = true)) return ""
+    return if (entry.mediaType == MediaType.MANGA) {
+        if (entry.percent >= 100) label.substringBefore(" · Pág. ") else label
     } else {
-        timeOnly
+        val current = label.substringBefore(" / ")
+        if (entry.percent >= 92 && " / " in label) current.substringBeforeLast(" · ", "") else current
     }
-}
-
-@Composable
-private fun MihonDayHeader(label: String) {
-    val palette = LocalTsumugiPalette.current
-    Text(
-        text = label,
-        style = TsumugiType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = palette.labelSecondary,
-        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
-    )
 }
 
 private fun resolveActivityVideoSubtype(
@@ -258,12 +222,6 @@ fun UpdatesScreen(
             .map { it.key to it.value }
     }
 
-    val subtitleText = when {
-        checkingUpdates -> s.checkingUpdates
-        unseenCount > 0 -> "$unseenCount · ${s.updates.lowercase(Locale.ROOT)}"
-        else -> s.secUpdates
-    }
-
     PullToRefreshBox(
         isRefreshing = checkingUpdates,
         onRefresh = {
@@ -285,7 +243,9 @@ fun UpdatesScreen(
             item(key = "updates-header") {
                 OrganicScreenHeader(
                     title = s.updates,
-                    subtitle = subtitleText
+                    titleStyle = TsumugiType.largeTitle.copy(fontSize = 28.sp),
+                    actionSpacing = 3.dp,
+                    subtitle = if (checkingUpdates) s.checkingUpdates else null
                 ) {
                     OrganicIconButton(
                         icon = if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
@@ -347,7 +307,7 @@ fun UpdatesScreen(
 
             item(key = "updates-controls") {
                 Column(
-                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     AnimatedVisibility(visible = searching) {
@@ -357,7 +317,7 @@ fun UpdatesScreen(
                             placeholder = "${s.search} · ${s.updates}"
                         )
                     }
-                    SlidingSegmentedControl(
+                    ShelfFilters(
                         options = listOf(
                             MediaTabs.ALL to s.catAll,
                             MediaTabs.SERIES to s.catSeries,
@@ -365,8 +325,7 @@ fun UpdatesScreen(
                             MediaTabs.MANGA to s.catManga
                         ),
                         selected = filterKey,
-                        onSelect = { tabState.filterKey = it },
-                        compact = true
+                        onSelect = { tabState.filterKey = it }
                     )
                 }
             }
@@ -374,7 +333,13 @@ fun UpdatesScreen(
             if (groupedUpdates.isEmpty()) {
                 item(key = "updates-empty") {
                     Box(modifier = Modifier.padding(top = 10.dp)) {
-                        QuietEmptyState(
+                        if (query.isNotBlank() || filterKey != MediaTabs.ALL) {
+                            ShelfEmptyState(Icons.Outlined.Search, s.noResults, query, s.clear) {
+                                tabState.query = ""
+                                tabState.filterKey = MediaTabs.ALL
+                                tabState.searching = false
+                            }
+                        } else ShelfEmptyState(
                             icon = Icons.Outlined.NewReleases,
                             title = s.emptyUpdatesTitle,
                             message = s.emptyUpdatesMsg,
@@ -388,7 +353,7 @@ fun UpdatesScreen(
             } else {
                 groupedUpdates.forEach { (dayStart, entries) ->
                     item(key = "upd-hdr-$dayStart") {
-                        MihonDayHeader(formatDayHeader(dayStart, todayStart, s, fullDateFmt))
+                        ShelfSection(formatDayHeader(dayStart, todayStart, s, fullDateFmt), entries.size, Modifier.padding(top = 16.dp, bottom = 10.dp))
                     }
                     val lastIdx = entries.lastIndex
                     itemsIndexed(
@@ -408,7 +373,7 @@ fun UpdatesScreen(
                                 .background(palette.surface)
                         ) {
                             if (idx > 0) GroupedDivider()
-                            MihonUpdateRow(
+                            UpdateRow(
                                 update = update,
                                 onOpen = {
                                     scope.launch { container.database.updateDao().markSeenFor(update.mediaId) }
@@ -424,7 +389,7 @@ fun UpdatesScreen(
 }
 
 /**
- * Mihon-style History primary tab — Forma 2/3 borderless tonal design.
+ * History grouped by date, including older saved progress.
  */
 @Composable
 fun HistoryScreen(
@@ -493,12 +458,6 @@ fun HistoryScreen(
             .map { it.key to it.value }
     }
 
-    val subtitleText = if (filteredHistory.isNotEmpty()) {
-        "${filteredHistory.size} ${s.titlesCount}"
-    } else {
-        s.emptyHistoryTitle
-    }
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -511,8 +470,7 @@ fun HistoryScreen(
     ) {
         item(key = "history-header") {
             OrganicScreenHeader(
-                title = s.history,
-                subtitle = subtitleText
+                title = s.history
             ) {
                 OrganicIconButton(
                     icon = if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
@@ -547,7 +505,7 @@ fun HistoryScreen(
 
         item(key = "history-controls") {
             Column(
-                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 AnimatedVisibility(visible = searching) {
@@ -557,7 +515,7 @@ fun HistoryScreen(
                         placeholder = "${s.search} · ${s.history}"
                     )
                 }
-                SlidingSegmentedControl(
+                ShelfFilters(
                     options = listOf(
                         MediaTabs.ALL to s.catAll,
                         MediaTabs.MOVIE to s.catMovies,
@@ -566,8 +524,7 @@ fun HistoryScreen(
                         MediaTabs.MANGA to s.catManga
                     ),
                     selected = filterKey,
-                    onSelect = { tabState.filterKey = it },
-                    compact = true
+                    onSelect = { tabState.filterKey = it }
                 )
             }
         }
@@ -575,7 +532,13 @@ fun HistoryScreen(
         if (groupedHistory.isEmpty()) {
             item(key = "history-empty") {
                 Box(modifier = Modifier.padding(top = 10.dp)) {
-                    QuietEmptyState(
+                    if (query.isNotBlank() || filterKey != MediaTabs.ALL) {
+                        ShelfEmptyState(Icons.Outlined.Search, s.noResults, query, s.clear) {
+                            tabState.query = ""
+                            tabState.filterKey = MediaTabs.ALL
+                            tabState.searching = false
+                        }
+                    } else ShelfEmptyState(
                         icon = Icons.Outlined.Schedule,
                         title = s.emptyHistoryTitle,
                         message = s.emptyHistoryMsg,
@@ -587,7 +550,7 @@ fun HistoryScreen(
         } else {
             groupedHistory.forEach { (dayStart, entries) ->
                 item(key = "hist-hdr-$dayStart") {
-                    MihonDayHeader(formatDayHeader(dayStart, todayStart, s, fullDateFmt))
+                    ShelfSection(formatDayHeader(dayStart, todayStart, s, fullDateFmt), entries.size, Modifier.padding(top = 16.dp, bottom = 10.dp))
                 }
                 val lastIdx = entries.lastIndex
                 itemsIndexed(
@@ -608,7 +571,7 @@ fun HistoryScreen(
                             .background(palette.surface)
                     ) {
                         if (idx > 0) GroupedDivider()
-                        MihonHistoryRow(
+                        HistoryRow(
                             entry = entry,
                             timeOnly = timeOnly,
                             onOpenDetails = { onOpenDetails(entry.mediaType, entry.mediaId) },
@@ -671,13 +634,13 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun MihonUpdateRow(
+private fun UpdateRow(
     update: UpdateEntity,
     onOpen: () -> Unit
 ) {
     val palette = LocalTsumugiPalette.current
     val cover = CoverFiles.display(update.mediaId, update.coverUrl)
-    val thumbShape = RoundedCornerShape(TsumugiRadius.sm)
+    val thumbShape = RoundedCornerShape(7.dp)
 
     Row(
         modifier = Modifier
@@ -689,7 +652,7 @@ private fun MihonUpdateRow(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp, 62.dp)
+                .size(56.dp, 80.dp)
                 .clip(thumbShape)
                 .background(palette.surfaceElevated),
             contentAlignment = Alignment.Center
@@ -721,7 +684,7 @@ private fun MihonUpdateRow(
                     fontWeight = if (!update.seen) FontWeight.SemiBold else FontWeight.Medium
                 ),
                 color = if (!update.seen) palette.label else palette.labelSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Row(
@@ -769,7 +732,7 @@ private fun MihonUpdateRow(
 }
 
 @Composable
-private fun MihonHistoryRow(
+private fun HistoryRow(
     entry: HistoryEntity,
     timeOnly: String,
     onOpenDetails: () -> Unit,
@@ -778,11 +741,9 @@ private fun MihonHistoryRow(
 ) {
     val palette = LocalTsumugiPalette.current
     val cover = CoverFiles.display(entry.mediaId, entry.coverUrl)
-    val thumbShape = RoundedCornerShape(TsumugiRadius.sm)
-    val isInProgress = entry.percent < 90
-    val subtitle = remember(entry.unitLabel, entry.title, entry.percent, entry.mediaType, timeOnly) {
-        formatHistorySubtitle(entry, timeOnly)
-    }
+    val thumbShape = RoundedCornerShape(7.dp)
+    val isInProgress = entry.percent < (if (entry.mediaType == MediaType.MANGA) 100 else 92)
+    val subtitle = historyDetail(entry)
 
     Row(
         modifier = Modifier
@@ -794,7 +755,7 @@ private fun MihonHistoryRow(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp, 68.dp)
+                .size(60.dp, 86.dp)
                 .clip(thumbShape)
                 .background(palette.surfaceElevated)
                 .clickable(onClick = onOpenDetails),
@@ -830,41 +791,33 @@ private fun MihonHistoryRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            if (subtitle.isNotBlank()) Text(
+                subtitle, color = palette.labelSecondary, style = TsumugiType.caption,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (isInProgress) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(palette.accent)
-                    )
+                    TsumugiProgressBar(entry.percent / 100f, Modifier.weight(1f), trackColor = palette.borderStrong)
+                    Text("${entry.percent.coerceIn(0, 100)}%", style = TsumugiType.caption, color = palette.accent)
+                } else {
+                    Icon(Icons.Outlined.DoneAll, null, Modifier.size(16.dp), tint = palette.accent)
+                    Text(LocalTsumugiStrings.current.statusCompleted, style = TsumugiType.caption, color = palette.accent)
                 }
-                Text(
-                    text = subtitle,
-                    style = TsumugiType.caption,
-                    color = palette.labelSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
 
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onRemove),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.DeleteOutline,
-                contentDescription = LocalTsumugiStrings.current.remove,
-                tint = palette.labelSecondary,
-                modifier = Modifier.size(20.dp)
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(timeOnly, style = TsumugiType.caption, color = palette.labelSecondary)
+            Box(
+                modifier = Modifier
+                        .size(42.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.DeleteOutline, LocalTsumugiStrings.current.remove,
+                    tint = palette.labelSecondary, modifier = Modifier.size(19.dp))
+            }
         }
     }
 }

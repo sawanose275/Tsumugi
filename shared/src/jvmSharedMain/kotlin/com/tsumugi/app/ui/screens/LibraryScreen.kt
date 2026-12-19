@@ -134,7 +134,8 @@ import com.tsumugi.app.ui.components.CollapsibleCardStack
 import com.tsumugi.app.ui.components.GroupedDivider
 import com.tsumugi.app.ui.components.OrganicIconButton
 import com.tsumugi.app.ui.components.OrganicScreenHeader
-import com.tsumugi.app.ui.components.QuietEmptyState
+import com.tsumugi.app.ui.components.ShelfEmptyState
+import com.tsumugi.app.ui.components.ShelfSection
 import com.tsumugi.app.ui.components.SearchBarField
 import com.tsumugi.app.ui.components.SectionHeader
 import com.tsumugi.app.ui.components.SlidingSegmentedControl
@@ -492,7 +493,7 @@ fun LibraryScreen(
                             )
                         }
                     } else {
-                        OrganicScreenHeader(title = s.navArchive, verticalPadding = 0.dp) {
+                        OrganicScreenHeader(title = s.navArchive) {
                             OrganicIconButton(icon = if (showSearch) Icons.Outlined.Close else Icons.Outlined.Search,
                                 contentDescription = if (showSearch) s.close else s.search, onClick = {
                                     showSearch = !showSearch
@@ -533,10 +534,16 @@ fun LibraryScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = TsumugiSpacing.screen, vertical = 6.dp))
                 }
                 if (!inSelectionMode && !reorderMode && showFavoriteTabs(tabs, settings)) {
-                    FavoriteTabs(tabs, pager.currentPage.coerceIn(keys.indices), settings.favoriteCounts) { destination ->
-                        scope.launch { pager.animateScrollToPage(destination) }
+                    if (tabs.size == 1) {
+                        val tab = tabs.single()
+                        ShelfSection(tab.title, tab.ids.size.takeIf { settings.favoriteCounts },
+                            Modifier.padding(horizontal = TsumugiSpacing.screen, vertical = 6.dp))
+                    } else {
+                        FavoriteTabs(tabs, pager.currentPage.coerceIn(keys.indices), settings.favoriteCounts) { destination ->
+                            scope.launch { pager.animateScrollToPage(destination) }
+                        }
+                        HorizontalDivider(color = palette.separator, thickness = 0.5.dp)
                     }
-                    HorizontalDivider(color = palette.separator, thickness = 0.5.dp)
                 }
                 Spacer(Modifier.height(4.dp))
 
@@ -612,7 +619,7 @@ fun LibraryScreen(
                                     .fillMaxSize()
                                     .padding(horizontal = TsumugiSpacing.screen, vertical = 12.dp)
                             ) {
-                                QuietEmptyState(
+                                ShelfEmptyState(
                                     icon = Icons.AutoMirrored.Outlined.LibraryBooks,
                                     title = if (library.isEmpty()) s.libraryEmptyTitle else s.noResults,
                                     message = if (library.isEmpty()) s.libraryEmptyMsg else page.title,
@@ -1461,7 +1468,7 @@ private fun LibraryGridPosterCard(
 ) {
     val palette = LocalTsumugiPalette.current
     val s = LocalTsumugiStrings.current
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(10.dp)
     val interaction = remember { MutableInteractionSource() }
     val artwork = CoverFiles.display(item.id, item.coverUrl)
 
@@ -1592,9 +1599,10 @@ private fun LibraryGridPosterCard(
             Spacer(Modifier.height(7.dp))
             Text(
                 text = item.title,
-                style = TsumugiType.subheadMedium,
+                style = TsumugiType.coverTitle,
                 color = palette.label,
-                softWrap = true
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }

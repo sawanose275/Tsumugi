@@ -118,8 +118,7 @@ internal fun RecommendationsSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = item.title,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                            style = TsumugiType.bodyMedium,
+                            style = TsumugiType.coverTitle,
                             color = p.label,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis

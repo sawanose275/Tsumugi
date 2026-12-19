@@ -67,6 +67,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -598,6 +599,14 @@ private fun ErgonomicDockCapsule(
             .padding(5.dp)
     ) {
         val tabWidth = maxWidth / tabs.size
+        val measurer = rememberTextMeasurer()
+        val labelStyle = TsumugiType.micro.copy(
+            fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold
+        )
+        // Keep all tabs at the same size, including when the widest label is selected.
+        val widest = tabs.maxOf { measurer.measure(it.label, labelStyle, maxLines = 1).size.width }
+        val available = with(LocalDensity.current) { (tabWidth - 8.dp).toPx() }
+        val labelSize = (12f * available / widest.coerceAtLeast(1)).coerceIn(10f, 12f).sp
         val indicatorOffset by animateDpAsState(
             targetValue = tabWidth * selectedIndex,
             animationSpec = TsumugiMotion.SnapDpSpring,
@@ -656,9 +665,8 @@ private fun ErgonomicDockCapsule(
                     }
                     Text(
                         text = tab.label,
-                        style = TsumugiType.micro.copy(
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.sp,
+                        style = labelStyle.copy(
+                            fontSize = labelSize,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         ),
                         color = inkColor,
