@@ -115,21 +115,21 @@ internal fun ChapterLine(
     }
     Row(Modifier.fillMaxWidth().then(if (page != null) Modifier.background(p.activeRow) else Modifier)
         .clickable(onClick = open).semantics { stateDescription = status }
-        .heightIn(min = 56.dp).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(toggle) {
+        .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(toggle, Modifier.size(48.dp)) {
             when {
                 read -> Icon(Icons.Outlined.Check, action, Modifier.size(18.dp), tint = p.completed)
-                page != null -> Icon(Icons.Outlined.Bookmark, action, Modifier.size(19.dp), tint = p.accent)
+                page != null -> Icon(Icons.Outlined.Bookmark, action, Modifier.size(16.dp), tint = p.accent)
                 else -> Icon(Icons.Outlined.RadioButtonUnchecked, action, Modifier.size(13.dp), tint = p.labelTertiary)
             }
         }
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(title, style = TsumugiType.bodyMedium, color = if (read) p.completed else p.label,
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(title, style = TsumugiType.coverTitle, color = if (read) p.completed else p.label,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!edition.isNullOrBlank()) Text(edition, style = TsumugiType.caption, color = p.labelSecondary)
         }
-        if (page != null) Text(if (pt) "Pág. $page" else status, Modifier.padding(horizontal = 6.dp),
+        if (page != null) Text(if (pt) "Pág. $page" else status, Modifier.padding(start = 6.dp, end = 4.dp),
             style = TsumugiType.caption, color = p.accent)
-        download()
+        Box(Modifier.widthIn(min = 48.dp), contentAlignment = Alignment.Center) { download() }
     }
 }

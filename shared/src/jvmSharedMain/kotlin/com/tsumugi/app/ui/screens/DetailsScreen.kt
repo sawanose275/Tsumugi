@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.net.toUri
 import android.net.Uri
+import com.tsumugi.app.platform.PlatformBackHandler
 import com.tsumugi.app.platform.platformOpenExternalUrl
 import com.tsumugi.app.platform.platformOpenExternalVideo
 import com.tsumugi.app.platform.rememberPlatformNotificationAction
@@ -128,6 +129,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class DetailsScreenViewModel : ViewModel() {
     var initializedMediaId: String? = null
     val listAnchor = ScrollAnchor()
+    val chaptersAnchor = ScrollAnchor()
+    var chaptersOpen by mutableStateOf(false)
     val seasonsScrollAnchor = PixelScrollAnchor()
     var synopsisExpanded by mutableStateOf(false)
     var relatedItems by mutableStateOf<List<CatalogItem>>(emptyList())
@@ -169,6 +172,8 @@ fun DetailsScreen(
     if (vm.initializedMediaId != mediaId) {
         vm.initializedMediaId = mediaId
         vm.listAnchor.reset()
+        vm.chaptersAnchor.reset()
+        vm.chaptersOpen = false
         vm.seasonsScrollAnchor.value = 0
         vm.synopsisExpanded = false
         vm.relatedItems = emptyList()
@@ -191,7 +196,12 @@ fun DetailsScreen(
         }
         vm.manualSource = false
     }
-    val listState = rememberRestorableLazyListState(vm.listAnchor, key = mediaId)
+    val chaptersOpen = mediaType == MediaType.MANGA && vm.chaptersOpen
+    val shelfState = rememberRestorableLazyListState(vm.listAnchor, key = mediaId)
+    val chaptersState = rememberRestorableLazyListState(vm.chaptersAnchor, key = mediaId)
+    val listState = if (chaptersOpen) chaptersState else shelfState
+    val closeChapters: () -> Unit = { vm.chaptersOpen = false }
+    PlatformBackHandler(enabled = chaptersOpen, onBack = closeChapters)
 
     val libraryItem = remember(container.database, mediaId) { container.database.libraryDao().observeItem(mediaId) }.collectAsState(initial = null).value
     val categoriesOrNull by container.categoriesState.collectAsState()
@@ -1148,8 +1158,8 @@ fun DetailsScreen(
     val scrolled by remember(listState) { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val gradient = androidx.compose.ui.graphics.Brush.verticalGradient(palette.shelfGradient,
         endY = with(androidx.compose.ui.platform.LocalDensity.current) { 414.dp.toPx() })
-    Column(Modifier.fillMaxSize().then(if (scrolled) Modifier.background(palette.bg) else Modifier.background(gradient))) {
-        ShelfBar(title.takeIf { scrolled }, libraryItem != null, onBack) {
+    Column(Modifier.fillMaxSize().then(if (chaptersOpen || scrolled) Modifier.background(palette.bg) else Modifier.background(gradient))) {
+        ShelfBar(title.takeIf { chaptersOpen || scrolled }, libraryItem != null, if (chaptersOpen) closeChapters else onBack) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             scope.launch {
                 if (libraryItem == null) saveTitle()
@@ -1157,7 +1167,7 @@ fun DetailsScreen(
             }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-            item(key = "shelf") {
+            if (!chaptersOpen) item(key = "shelf") {
                 ShelfHeader(title, poster ?: backdropUrl, relatedItems, metadata, status.ifBlank { kind }, rating?.toString(), action, video,
                     if (!video) s.chapters else if (seasons.isNotEmpty()) s.episodes else s.synopsis,
                     { showCover = true }, onOpenDetails, start = {
@@ -1170,10 +1180,14 @@ fun DetailsScreen(
                         } else if (target != null) openMangaChapter(target)
                         else if (!loadingChapters) onOpenExtensions()
                     }, jump = {
-                        scope.launch { listState.animateScrollToItem(if (video && seasons.isEmpty()) 1 else 2) }
+                        if (video) {
+                            scope.launch { shelfState.animateScrollToItem(if (seasons.isEmpty()) 1 else 2) }
+                        } else {
+                            vm.chaptersOpen = true
+                        }
                     })
             }
-            item(key = "summary") {
+            if (!chaptersOpen) item(key = "summary") {
                 ShelfSummary(
                     summarySubtitle, remember(description) { synopsisText(description) }, synopsisExpanded,
                     toggle = { vm.synopsisExpanded = !vm.synopsisExpanded },
@@ -1405,9 +1419,8 @@ fun DetailsScreen(
                 }
             }
 
-            // Manga Chapters (Header + Source Picker + Controls + Virtualized FULL chapter list!)
-            if (mediaType == MediaType.MANGA) {
-                item {
+            if (chaptersOpen) {
+                item(key = "chapter-controls") {
                     Column(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1584,7 +1597,6 @@ fun DetailsScreen(
                     }
                 }
 
-                // Virtualized chapter rows — renders ALL chapters (even 1,000+) at 120fps!
                 if (!loadingChapters && displayedChapters.isNotEmpty()) {
                     val lastIdx = displayedChapters.lastIndex
                     itemsIndexed(
@@ -1622,6 +1634,7 @@ fun DetailsScreen(
                                 if (ch.sourceKind != "local-cbz") {
                                     DownloadUnitButton(
                                         status = chDl?.status,
+                                        compact = true,
                                         progress = chDl?.progress ?: 0,
                                         busy = false,
                                         contentDescription = s.download,
@@ -1943,7 +1956,8 @@ private fun DownloadUnitButton(
     onStart: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onCompletedTap: () -> Unit
+    onCompletedTap: () -> Unit,
+    compact: Boolean = false
 ) {
     val palette = LocalTsumugiPalette.current
     val haptics = LocalHapticFeedback.current
@@ -1961,6 +1975,18 @@ private fun DownloadUnitButton(
                     color = palette.accent,
                     strokeWidth = 2.2.dp
                 )
+            }
+        }
+        compact && status == DownloadStatus.COMPLETED -> {
+            androidx.compose.material3.IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCompletedTap()
+                },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Outlined.DownloadDone, LocalTsumugiStrings.current.downloaded,
+                    Modifier.size(18.dp), tint = palette.accent)
             }
         }
         status == DownloadStatus.COMPLETED -> {
@@ -2070,7 +2096,7 @@ private fun DownloadUnitButton(
         else -> {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(if (compact) 48.dp else 38.dp)
                     .clip(CircleShape)
                     .clickable {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
